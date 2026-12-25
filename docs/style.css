@@ -55,6 +55,7 @@ nav a:hover { color: var(--text); }
 .theme[hidden] { display: none; }
 .theme:hover { color: var(--text); background: var(--line); }
 .theme svg, .controls svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
+::view-transition-old(root), ::view-transition-new(root) { animation: none; mix-blend-mode: normal; }
 [data-theme="light"] .to-light, [data-theme="dark"] .to-dark { display: none; }
 .brand { display: flex; align-items: center; gap: 8px; margin-right: auto; font-size: 17px; font-weight: 600; color: var(--text); }
 .pitch { position: relative; z-index: 1; will-change: transform; width: 100%; max-width: 1200px; margin: 0 auto; padding: clamp(40px, 11svh, 128px) 32px 0; }
