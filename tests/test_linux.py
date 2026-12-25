@@ -105,13 +105,13 @@ class Processes(unittest.TestCase):
         self.pc = Linux()
         folder = tempfile.TemporaryDirectory(prefix="aoa-proc-")
         self.addCleanup(folder.cleanup)
-        # A copy under a name of its own, so no real program can match.
+        # A name of its own, so no real program can match. A script, since a
+        # copied tool may refuse to run renamed. It waits for input that never comes.
         self.program = os.path.join(folder.name, "aoa-dummy")
-        with open("/bin/sleep", "rb") as source, open(self.program, "wb") as target:
-            target.write(source.read())
+        Path(self.program).write_text("#!/bin/sh\nread -r line\n")
         os.chmod(self.program, 0o755)
-        self.child = subprocess.Popen([self.program, "60"])
-        self.addCleanup(lambda: (self.child.kill(), self.child.wait()))
+        self.child = subprocess.Popen([self.program], stdin=subprocess.PIPE)
+        self.addCleanup(lambda: (self.child.kill(), self.child.wait(), self.child.stdin.close()))
         time.sleep(0.2)
 
     def state(self):
@@ -132,6 +132,7 @@ class Processes(unittest.TestCase):
         self.assertEqual(self.state(), "S")
 
     def test_one_someone_else_stopped_is_left_alone(self):
+        self.assertEqual(len(self.pc.plan_freeze(["aoa-dummy"])), 1)
         self.child.send_signal(signal.SIGSTOP)
         time.sleep(0.1)
         self.assertEqual(self.pc.plan_freeze(["aoa-dummy"]), [])
