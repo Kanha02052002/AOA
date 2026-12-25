@@ -3,9 +3,9 @@
 Keep a Windows or Linux laptop awake for a set time, or until you end it, with
 the lid open or closed. Afterwards everything goes back to how it was.
 
-[![Demo: set a time, close the lid, get a reminder, and everything goes back](docs/demo/preview.webp)](docs/demo/aoa.mp4)
+[![Demo: set a time, close the lid, get a reminder, and everything goes back](docs/demo/preview.webp)](https://kanha02052002.github.io/AOA/#demo)
 
-[Watch it with sound](docs/demo/aoa.mp4) (50 seconds).
+**[Website and download](https://kanha02052002.github.io/AOA/)** · [Watch the demo with sound](https://kanha02052002.github.io/AOA/#demo) (50 seconds)
 
 AoA is a tray app and a command. It brings the behaviour of
 [Insomnia](https://github.com/krishhgg/Insomnia), a macOS menu bar app by Krish
