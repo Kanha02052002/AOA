@@ -5,6 +5,7 @@ from __future__ import annotations
 import argparse
 import json
 import sys
+import time
 
 from . import __version__, app, ipc, platforms
 from .config import Config, check
@@ -30,6 +31,7 @@ def parser() -> argparse.ArgumentParser:
     add("end", "end the session and undo its changes")
     add("status", "show the session").add_argument("--json", action="store_true")
     add("panel", "open the control window")
+    add("activity", "show recent notifications")
     run = add("run", "run AoA in the foreground")
     run.add_argument("--headless", action="store_true", help="no tray icon; log to the terminal")
     run.add_argument("--simulate-lid", action="store_true", help="allow `aoa lid closed` and `aoa lid open`")
@@ -50,7 +52,7 @@ def parse_value(name: str, text: str):
     if isinstance(getattr(Config(), name, None), list) and not text.lstrip().startswith("["):
         parts = [p.strip() for p in text.split(",") if p.strip()]
         return [parse_duration(p) for p in parts] if name == "presets" else parts
-    if name in ("default_duration", "max_duration"):
+    if name in ("default_duration", "max_duration") or name == "remind_before" and text != "0":
         return parse_duration(text)
     try:
         return json.loads({"on": "true", "off": "false"}.get(text.lower(), text))
@@ -103,6 +105,13 @@ def dispatch(options) -> int:
         return ask({"cmd": "extend", "seconds": parse_duration(" ".join(options.duration))})
     if name == "status":
         return show_status(paths, options.json)
+    if name == "activity":
+        answer = ipc.ask(paths, {"cmd": "activity"})
+        for item in answer.get("items", []):
+            print(f"{time.strftime('%d %b %H:%M', time.localtime(item['time']))}  {item['title']}: {item['body']}")
+        if not answer.get("items"):
+            print("nothing yet")
+        return 0
     if name == "end":
         return ask({"cmd": "end"})
     if name == "quit":

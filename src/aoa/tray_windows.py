@@ -17,7 +17,7 @@ LRESULT = C.c_ssize_t
 WindowProc = C.WINFUNCTYPE(LRESULT, W.HWND, W.UINT, W.WPARAM, W.LPARAM)
 WM_DESTROY, WM_ENDSESSION, WM_TIMER = 0x0002, 0x0016, 0x0113
 WM_TRAY, WM_REFRESH, WM_BALLOON = 0x8001, 0x8002, 0x8003
-WM_LBUTTONUP, WM_CONTEXTMENU, NIN_SELECT, NIN_KEYSELECT = 0x0202, 0x007B, 0x0400, 0x0401
+WM_CONTEXTMENU, NIN_SELECT, NIN_KEYSELECT, NIN_BALLOONUSERCLICK = 0x007B, 0x0400, 0x0401, 0x0405
 NIM_ADD, NIM_MODIFY, NIM_DELETE, NIM_SETVERSION = range(4)
 REFRESH_MS = 15000
 
@@ -94,14 +94,15 @@ def make_icon(size: int, awake: bool) -> int:
 
 class Tray:
     """`app` answers `ask(message)`, `status()`, `open_panel()`,
-    `autostart()` and `set_autostart(on)`."""
+    `act(action)`, `quitting()` and `log(text)`."""
 
     def __init__(self, app):
         self.app = app
         size = user32.GetSystemMetrics(49) or 16  # SM_CXSMICON
         self.icons = {awake: make_icon(size, awake) for awake in (False, True)}
         self._proc = WindowProc(self._window)  # Kept: Windows calls it for the window's whole life.
-        self._balloons: "list[tuple[str, str]]" = []
+        self._large_icon = make_icon(user32.GetSystemMetrics(11) or 32, True)  # SM_CXICON
+        self._balloons: "list[tuple[str, str, bool]]" = []
         instance = kernel32.GetModuleHandleW(None)
         self._created = user32.RegisterWindowMessageW("TaskbarCreated")
         user32.RegisterClassW(C.byref(_Class(proc=self._proc, instance=instance, name="AoATray")))
@@ -116,8 +117,8 @@ class Tray:
     def refresh(self) -> None:
         user32.PostMessageW(self.window, WM_REFRESH, 0, 0)
 
-    def balloon(self, title: str, body: str) -> None:
-        self._balloons.append((title, body))
+    def balloon(self, title: str, body: str, sound: bool) -> None:
+        self._balloons.append((title, body, sound))
         user32.PostMessageW(self.window, WM_BALLOON, 0, 0)
 
     # The window's own thread
@@ -147,7 +148,7 @@ class Tray:
         try:
             if message == WM_TRAY:
                 event = lparam & 0xFFFF
-                if event in (NIN_SELECT, NIN_KEYSELECT):
+                if event in (NIN_SELECT, NIN_KEYSELECT, NIN_BALLOONUSERCLICK):
                     self.app.open_panel()
                 elif event == WM_CONTEXTMENU:
                     # Version 4 packs the anchor point into wparam.
@@ -162,7 +163,10 @@ class Tray:
             if message == WM_BALLOON:
                 while self._balloons:
                     data = self._data(0x10)
-                    title, body = self._balloons.pop(0)
+                    title, body, sound = self._balloons.pop(0)
+                    data.balloon_icon = self._large_icon
+                    # Our icon, large, and nothing during quiet hours.
+                    data.info_flags = 0x04 | 0x20 | 0x80 | (0 if sound else 0x10)
                     data.info_title, data.info = menu.shorten(title, 63), menu.shorten(body, 255)
                     shell32.Shell_NotifyIconW(NIM_MODIFY, C.byref(data))
                 return 0
@@ -183,7 +187,7 @@ class Tray:
 
     def _menu(self, x: int, y: int) -> None:
         actions: "list[tuple]" = []
-        handle = self._build(menu.build(self.app.status(), self.app.autostart(), time.time()), actions)
+        handle = self._build(menu.build(self.app.status(), time.time()), actions)
         try:
             user32.SetForegroundWindow(self.window)  # Or the menu stays open on a click elsewhere.
             chosen = user32.TrackPopupMenu(handle, 0x0100 | 0x0002, x, y, 0, self.window, None)  # Return the choice; right button too.

@@ -14,36 +14,55 @@ it.
 
 ## Install
 
-You need Python 3.10 or later. AoA uses nothing outside the standard library,
-and it needs no administrator or root rights.
+One command installs AoA, whatever it needs, and its window, and then opens it.
 
-**Windows 10 or 11**
+**Windows 10 or 11**, in PowerShell:
 
 ```powershell
-git clone https://github.com/Kanha02052002/AOA.git
-cd AOA
-powershell -ExecutionPolicy Bypass -File scripts\install.ps1
+irm https://raw.githubusercontent.com/Kanha02052002/AOA/main/scripts/install.ps1 | iex
 ```
 
-**Linux** with systemd
+**Linux** with systemd:
 
 ```bash
-git clone https://github.com/Kanha02052002/AOA.git
-cd AOA
-./scripts/install.sh
+curl -fsSL https://raw.githubusercontent.com/Kanha02052002/AOA/main/scripts/install.sh | sh
 ```
 
-The Linux tray icon and control window use system packages. On Debian and
-Ubuntu:
+From a checkout, run `install.cmd` on Windows (a double-click works too) or
+`./scripts/install.sh` on Linux.
 
-```bash
-sudo apt install python3-tk python3-gi gir1.2-ayatanaappindicator3-0.1
-```
+It works with or without administrator rights:
 
-GNOME also needs its AppIndicator extension, which Ubuntu includes. Without
-any of these, the `aoa` command still does everything.
+| | First, without administrator rights | Only if that fails, as administrator |
+|---|---|---|
+| Windows: Python 3.10+, if missing | Python 3.13 from python.org, for your account | The same installer, for all users |
+| Windows: AoA | `%LOCALAPPDATA%\Programs\AoA` | `C:\Program Files\AoA` |
+| Linux: Python, Tk, tray library, if missing | Not possible | Your package manager, through `sudo` |
+| Linux: AoA | `~/.local` | `/usr/local` |
 
-Then run `aoa doctor`. It lists what works on your computer and changes nothing.
+Windows shows its own prompt before anything runs as administrator, and on
+Linux `sudo` asks for your password. Without the Linux packages there is no
+window or tray icon, but the `aoa` command still does everything. GNOME also
+needs its AppIndicator extension for the tray icon, which Ubuntu includes.
+
+Then run `aoa doctor` in a new terminal. It lists what works on your computer
+and changes nothing.
+
+## The window
+
+Open AoA from the Start menu, your applications menu or the tray icon.
+
+- **Session.** Drag the sun or type a time, then press Start. While a session
+  runs, the sun crosses the arc. Add time, or hold the button to end early.
+- **Activity.** Every notification, also the ones you missed or turned off.
+- **Settings.** Every setting. A change is saved at once.
+
+## Notifications
+
+AoA tells you before a session ends (5 minutes, or a time you choose), when it
+ends by itself, when low power mode turns on or off, when the battery comes
+within 5 points of ending the session, and when something goes wrong. Each kind
+can be turned off, and they are silent unless you turn the sound on.
 
 ## Use
 
@@ -53,13 +72,14 @@ Then run `aoa doctor`. It lists what works on your computer and changes nothing.
 | `aoa extend 30m` | Add time. |
 | `aoa status` | Show the session; `--json` for scripts. |
 | `aoa end` | End it and undo its changes. |
-| `aoa panel` | Open the control window. |
+| `aoa panel` | Open the window. |
+| `aoa activity` | Show recent notifications. |
 | `aoa config` | Show settings; `aoa config end_floor 15` changes one. |
 | `aoa autostart on` | Start AoA when you sign in. |
 | `aoa quit` | End the session and stop AoA. |
 
 `aoa start` launches the tray app if it is not running. Click the tray icon for
-the control window, or right-click it for the menu. A session lasts from 1
+the window, or right-click it for the menu. A session lasts from 1
 minute to 30 days, and quitting AoA always ends it.
 
 ## When the lid closes
@@ -133,6 +153,9 @@ the lid action, and recovery by the scheduled task after AoA was killed. On
 Ubuntu 24.04 under WSL: freezing and thawing, the recovery timer after
 `kill -9`, and a clean refusal when logind denies the lock.
 
+The installers were tested with stand-ins for the Python installer, `sudo` and
+the package manager. The dnf, pacman and zypper package names are untested.
+
 Not yet tested on hardware: physically closing the lid on either system,
 sleeping at the end of a session, and holding the logind lock on a Linux
 laptop. Try a short session you can watch before you rely on it.
@@ -158,13 +181,16 @@ laptop. Try a short session you can watch before you rely on it.
 | Settings | `%LOCALAPPDATA%\AoA\config.json` | `~/.config/aoa/config.json` |
 | Journal and log | `%LOCALAPPDATA%\AoA` | `~/.local/state/aoa` |
 
-AoA makes no network requests.
+The notification history is `notifications.json`, next to the log. AoA itself
+makes no network requests; only the installer downloads anything.
 
 ## Uninstall
 
-Run `scripts\uninstall.ps1` or `scripts/uninstall.sh`. Both end any session
-first, and stop if something is not undone. Add `-Purge` or `--purge` to remove
-settings and logs too.
+On Windows, open **Uninstall AoA** from the Start menu. On Linux, run
+`~/.local/lib/aoa/uninstall.sh`. Both end any session first, and stop if
+something is not undone. To remove settings, history and logs too, run
+`uninstall.ps1 -Purge` from the install folder, or add `--purge` on Linux. Python and
+the system packages stay.
 
 ## Development
 

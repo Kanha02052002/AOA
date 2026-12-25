@@ -9,14 +9,16 @@ import time
 
 from . import rules, timing
 from .config import Config
+from .notices import KINDS, Notices
 from .platforms.base import Hold, Platform, Refused
+from .platforms.base import command as own_command
 from .recovery import dirty, undo_all
 from .store import FileLock, Journal, JournalUnreadable, LockBusy, Log, Paths, read_json, write_json
 
 DEBOUNCE = 2
 READ_EVERY = 30
 READ_EVERY_LID_CLOSED = 5
-WARN_BEFORE_END = 300
+BATTERY_WARNING = 5  # Percentage points above the end floor.
 
 REASONS = {
     "timer": "Time is up.",
@@ -40,11 +42,13 @@ class Engine:
         self.allow_lid_simulation = allow_lid_simulation
         self.journal = Journal(paths.journal)
         self.recovery = FileLock(paths.recovery_lock)
-        self.notify = platform.notify
+        self.deliver = platform.notify  # The tray replaces this where it can do better.
+        self.notices = Notices(paths.notices, log)
         self.on_change = lambda: None
         self.config = Config()
         self.session: "timing.Session | None" = None
         self.battery = rules.Battery()
+        self.heat_reported = False
         self.warnings: "dict[str, str]" = {}
         self.quitting = False
         self._queue: "queue.Queue" = queue.Queue()
@@ -55,6 +59,7 @@ class Engine:
         self._heat = rules.Heat()
         self._misses = 0
         self._reminded = False
+        self._battery_warned = False
         self._backstop_armed = False
         self._restore_due: "float | None" = None
         self._next_read = 0.0
@@ -104,8 +109,8 @@ class Engine:
         if self.session:
             left = self.remaining()
             due.append(now + left)
-            if not self._reminded and left > WARN_BEFORE_END:
-                due.append(now + left - WARN_BEFORE_END)
+            if not self._reminded and left > self.config.remind_before:
+                due.append(now + left - self.config.remind_before)
             due.append(self._next_read)
             if self._lid_due is not None:
                 due.append(self._lid_due)
@@ -114,7 +119,7 @@ class Engine:
         return min(due) if due else None
 
     def handle(self, message: dict) -> dict:
-        command = message.get("cmd")
+        command, extra = message.get("cmd"), {}
         try:
             if command == "start":
                 text = self.start(int(message["seconds"]))
@@ -126,6 +131,18 @@ class Engine:
                 text = self.status_line()
             elif command == "set":
                 text = self.set_config(message["name"], message["value"])
+            elif command == "autostart":
+                text = self.set_autostart(message["on"])
+            elif command == "activity":
+                text, extra = "", {"items": list(self.notices.items)}
+                if message.get("read"):
+                    self.notices.mark_read()
+            elif command == "activity-clear":
+                self.notices.clear()
+                text, extra = "cleared", {"items": []}
+            elif command == "notify-test":
+                self.deliver("Notifications work", "This is how AoA will reach you.", self.config.notify_sound)
+                text = "test sent"
             elif command == "recover":
                 text = self.recover(bool(message.get("discard")))
             elif command == "quit":
@@ -137,7 +154,7 @@ class Engine:
                 text = ""
             else:
                 raise Failure(f"unknown command {command!r}")
-            return {"ok": True, "message": text, "status": self.status()}
+            return {"ok": True, "message": text, "status": self.status(), **extra}
         except Failure as error:
             return {"ok": False, "message": str(error), "status": self.status()}
         except (KeyError, TypeError, ValueError) as error:
@@ -152,9 +169,13 @@ class Engine:
         """Clean up after a crash. A session never survives the app: the OS
         dropped its hold when the app died, so there is nothing to resume."""
         self.load_config()
-        if self.paths.session.exists():
+        interrupted = self.paths.session.exists()
+        if interrupted:
             self.log("the last session was cut short; restoring")
-        self._restore()
+        restored = self._restore()
+        if interrupted:
+            self._tell("problem", "Session interrupted", "The last session was cut short. " + ("Its changes are undone." if restored else "Some changes are not undone yet."))
+        self.heat_reported = self.platform.temperature() is not None
         self.platform.watch_lid(lambda closed: self._queue.put(({"cmd": "lid-event", "closed": closed}, None)))
 
     def load_config(self) -> None:
@@ -186,9 +207,31 @@ class Engine:
                     self._hold_awake()
                 except ERRORS as error:
                     raise Failure(f"saved, but the running session could not change: {error}") from None
+            if name == "remind_before":
+                self._reminded = self._too_late_to_remind()
             self._next_read = self.mono()
         self.on_change()
         return f"{name} = {getattr(updated, name)}"
+
+    def set_autostart(self, on) -> str:
+        if not isinstance(on, bool):
+            raise Failure("autostart must be true or false")
+        try:
+            self.platform.set_autostart(on, own_command("run"))
+        except (Refused, OSError) as error:
+            raise Failure(f"start at sign-in could not be changed: {error}") from None
+        self.on_change()
+        return "AoA starts at sign-in" if on else "AoA does not start at sign-in"
+
+    def _tell(self, kind: str, title: str, body: str, popup: bool = True) -> None:
+        """Add to the history and, unless that kind is off, show a pop-up."""
+        popup = popup and getattr(self.config, KINDS[kind])
+        self.notices.add(self.clock(), kind, title, body, read=not popup)
+        if popup:
+            self.deliver(title, body, self.config.notify_sound)
+
+    def _too_late_to_remind(self) -> bool:
+        return not self.config.remind_before or self.remaining() <= self.config.remind_before
 
     # Sessions
 
@@ -236,13 +279,15 @@ class Engine:
             self.session = None
             self._restore()
             raise Failure(f"could not keep the computer awake: {error}") from None
-        self._reminded = session.ends_at - session.started_at <= WARN_BEFORE_END
+        self._reminded, self._battery_warned = self._too_late_to_remind(), False
         self._low_power, self._lid_closed, self._lid_due = None, False, None
         self._next_read = self.mono()
         self._warn("awake", " ".join(self.platform.awake_warnings(self.battery.on_ac)))
         if self._lid_raw:
             self._lid_due = self.mono()
-        self.log(f"session started until {timing.format_end(session.ends_at, session.started_at)}")
+        until = timing.format_end(session.ends_at, session.started_at)
+        self.log(f"session started until {until}")
+        self._tell("session", "Session started", f"Awake until {until}.", popup=False)
         self.on_change()
         return self.status_line()
 
@@ -261,7 +306,7 @@ class Engine:
             raise Failure(f"the session could not be saved: {error}") from None
         self.session = updated
         self._mono_end += added
-        self._reminded = self.remaining() <= WARN_BEFORE_END
+        self._reminded = self._too_late_to_remind()
         self.log(f"session extended by {timing.format_remaining(added)}")
         self.on_change()
         return self.status_line()
@@ -287,8 +332,8 @@ class Engine:
         self._low_power = None
         for key in ("awake", "low-power", "lid", "backstop"):
             self._warn(key, "")
-        if reason != "user":
-            self.notify("Session ended", REASONS[reason] + ("" if restored else " Not every change is undone yet."))
+        body = REASONS[reason] + ("" if restored else " Not every change is undone yet.")
+        self._tell("session" if restored else "problem", "Session ended", body, popup=reason != "user" or not restored)
         self.on_change()
         if should_sleep:
             self.log("the lid is closed; sleeping")
@@ -344,9 +389,10 @@ class Engine:
         if self.remaining() <= 0:
             self._end_quietly("timer")
             return
-        if not self._reminded and self.remaining() <= WARN_BEFORE_END:
+        if not self._reminded and self._too_late_to_remind():
             self._reminded = True
-            self.notify("5 minutes left", f"The session ends at {timing.format_end(self.session.ends_at, self.clock())}.")
+            left = timing.format_remaining(self.remaining() + 30)
+            self._tell("session", f"{left} left", f"The session ends at {timing.format_end(self.session.ends_at, self.clock())}. Open AoA to add time.")
         if self._lid_due is not None and now >= self._lid_due:
             self._lid_due = None
             self._settle_lid()
@@ -369,6 +415,7 @@ class Engine:
         if reason:
             self._end_quietly(reason)
             return
+        self._warn_battery()
         self._check_awake()
         # A display unplugged from a closed laptop turns a desk into a bag.
         if self._lid_raw and not self._lid_closed and self._lid_due is None:
@@ -378,6 +425,15 @@ class Engine:
             if self._undo_roles("lid"):
                 self._warn("lid", "")
         self._apply_low_power(thermal)
+
+    def _warn_battery(self) -> None:
+        """Once per discharge, before the end floor cuts the session short."""
+        floor, level = self.config.end_floor, self.battery.percent
+        if self.battery.on_ac or not floor or level is None:
+            self._battery_warned = False
+        elif level <= floor + BATTERY_WARNING and not self._battery_warned:
+            self._battery_warned = True
+            self._tell("power", f"Battery at {level}%", f"The session ends below {floor}%. Plug in to keep it going.")
 
     def _check_awake(self) -> None:
         """Another program, or a switch to another power plan, can undo what
@@ -391,7 +447,7 @@ class Engine:
             self._warn("awake", " ".join(warnings))
         except ERRORS as error:
             if "Sleep is not held" not in self.warnings.get("awake", ""):
-                self.notify("Sleep is not held", str(error))
+                self._tell("problem", "Sleep is not held", str(error))
             self._warn("awake", f"Sleep is not held: {error}")
 
     def _apply_low_power(self, thermal: int) -> None:
@@ -411,16 +467,16 @@ class Engine:
             self._warn("low-power", "")
             self.log(f"low power mode on ({cause})")
             if cause == "battery":
-                self.notify("Low power mode on", f"The battery is at {self.battery.percent}%, below the {self.config.low_power_floor}% floor.")
+                self._tell("power", "Low power mode on", f"The battery is at {self.battery.percent}%, below the {self.config.low_power_floor}% floor.")
             elif cause == "heat":
-                self.notify("Low power mode on", f"The computer is hot ({rules.THERMAL_NAMES[thermal]}).")
+                self._tell("power", "Low power mode on", f"The computer is hot ({rules.THERMAL_NAMES[thermal]}).")
         elif not cause and was:
             self._release_hold("low-power")
             if not self._undo_roles("low-power"):
                 return
             self.log("low power mode off")
             if was != "lid":
-                self.notify("Low power mode off", "The battery and temperature are back in range.")
+                self._tell("power", "Low power mode off", "The battery and temperature are back in range.")
         self._low_power = cause
 
     # Lid
@@ -588,7 +644,10 @@ class Engine:
         return {
             "running": session is not None,
             "ends_at": session.ends_at if session else None,
+            "length": session.ends_at - session.started_at if session else None,
             "remaining": self.remaining(),
+            "unread": self.notices.unread,
+            "latest": self.notices.items[-1] if self.notices.items else None,
             "lid_closed": self._lid_raw,
             "low_power": self._low_power,
             "battery": self.battery.percent,
@@ -596,5 +655,7 @@ class Engine:
             "warnings": list(self.warnings.values()),
             "changed": [e["label"] for e in dirty(entries)],
             "pending": [e["label"] for e in entries if e.get("waiting")],
+            "autostart": self.platform.autostart(),
+            "heat_reported": self.heat_reported,
             "config": self.config.to_json(),
         }

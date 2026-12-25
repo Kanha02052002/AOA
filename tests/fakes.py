@@ -33,6 +33,7 @@ class FakePlatform(Platform):
         self.armed, self.locked, self.slept, self.notes = False, 0, 0, []
         self.refuse = set()  # names of operations that fail
         self.output_connected = True
+        self.at_sign_in = False
         self.on_apply = lambda entry: None
 
     def _may(self, what):
@@ -108,8 +109,15 @@ class FakePlatform(Platform):
     def suspend(self):
         self.slept += 1
 
-    def notify(self, title, body):
+    def notify(self, title, body, sound):
         self.notes.append(title)
+
+    def set_autostart(self, on, command):
+        self._may("autostart")
+        self.at_sign_in = on
+
+    def autostart(self):
+        return self.at_sign_in
 
     def arm_backstop(self, paths):
         self._may("arm")

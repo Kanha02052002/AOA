@@ -24,8 +24,8 @@ TOGGLES = (
 )
 
 
-def build(status: dict, autostart: bool, now: float) -> "list[Item]":
-    config = status["config"]
+def build(status: dict, now: float) -> "list[Item]":
+    config, autostart = status["config"], status["autostart"]
     running = status["running"]
     verb = "extend" if running else "start"
     items = [Item(title(status, now))]
@@ -40,7 +40,7 @@ def build(status: dict, autostart: bool, now: float) -> "list[Item]":
         items.append(Item("End session", ("request", {"cmd": "end"})))
     items += [Item("Open AoA", ("panel",)), Item()]
     toggles = [Item(label, ("request", {"cmd": "set", "name": key, "value": not config[key]}), config[key]) for key, label in TOGGLES]
-    toggles.append(Item("Start at sign-in", ("autostart", not autostart), autostart))
+    toggles.append(Item("Start at sign-in", ("request", {"cmd": "autostart", "on": not autostart}), autostart))
     items += [Item("Options", children=toggles), Item(), Item("Quit", ("request", {"cmd": "quit"}))]
     return items
 

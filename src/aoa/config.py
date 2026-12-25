@@ -30,6 +30,12 @@ class Config:
     thermal_hold: bool = True
     thermal_serious: int = 90
     thermal_critical: int = 100
+    # Notifications. The history in the window keeps everything either way.
+    notify_session: bool = True
+    notify_power: bool = True
+    notify_problems: bool = True
+    notify_sound: bool = False
+    remind_before: int = 300  # Seconds before the end; 0 for no reminder.
 
     @staticmethod
     def from_json(raw) -> "tuple[Config, list[str]]":
@@ -77,6 +83,7 @@ _RANGES = {
     "default_duration": (60, 2**31 - 1),
     "max_duration": (60, 365 * 24 * HOUR),
     "low_power_floor": (0, 100),
+    "remind_before": (0, 24 * HOUR),
     "end_floor": (0, 100 - FLOOR_STEP),
     "thermal_serious": (50, 110),
     "thermal_critical": (55, 115),
@@ -101,7 +108,7 @@ def check(name: str, value):
         raise ValueError(f"{name} must be a list")
     if name == "presets":
         if not value or any(isinstance(v, bool) or not isinstance(v, int) or v < 60 for v in value):
-            raise ValueError("presets must list whole seconds, 60 or more")
+            raise ValueError("list at least one time, each of a minute or more")
         return sorted(set(value))
     if any(not isinstance(v, str) or not v.strip() for v in value):
         raise ValueError(f"{name} must list names")

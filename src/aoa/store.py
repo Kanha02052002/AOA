@@ -30,6 +30,7 @@ class Paths:
         self.config = self.config_dir / "config.json"
         self.session = self.state / "session.json"
         self.journal = self.state / "journal.json"
+        self.notices = self.state / "notifications.json"
         self.app_lock = self.state / "app.lock"
         self.recovery_lock = self.state / "recovery.lock"
         self.ipc_key = self.state / "ipc.key"

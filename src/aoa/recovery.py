@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import time
 
+from .notices import Notices
 from .platforms.base import Refused, Waiting
 from .store import FileLock, Journal, JournalUnreadable, LockBusy, read_json
 from .timing import Session
@@ -73,6 +74,10 @@ def run_backstop(platform, paths, log, now=time.time) -> int:
             paths.session.unlink(missing_ok=True)
         if not alive:
             platform.disarm_backstop(paths)
+            if session:
+                title, body = "Session interrupted", "AoA stopped unexpectedly. Its changes are undone, and the computer can sleep again."
+                Notices(paths.notices, log).add(now(), "problem", title, body)
+                platform.notify(title, body, False)
         # A closed laptop whose lid action was just put back does not notice
         # that its lid is already shut.
         if session and should_sleep and platform.lid_closed() and not platform.external_display():

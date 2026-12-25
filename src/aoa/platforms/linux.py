@@ -15,7 +15,7 @@ import threading
 from pathlib import Path
 
 from ..rules import Battery
-from .base import Hold, Platform, Refused, Waiting, command, freezable
+from .base import Hold, Platform, Refused, Waiting, command, freezable, package_dir
 
 LOGIN1 = ("org.freedesktop.login1", "/org/freedesktop/login1", "org.freedesktop.login1.Manager")
 INTERNAL_CONNECTORS = ("eDP", "LVDS", "DSI")
@@ -362,10 +362,12 @@ class Linux(Platform):
     def suspend(self) -> None:
         run(["systemctl", "suspend"], "the computer could not be put to sleep")
 
-    def notify(self, title: str, body: str) -> None:
+    def notify(self, title: str, body: str, sound: bool) -> None:
         if shutil.which("notify-send"):
             try:
-                subprocess.Popen(["notify-send", "--app-name=AoA", title, body], stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+                icon = os.path.join(package_dir(), "assets", "aoa-awake.svg")
+                quiet = [] if sound else ["--hint=boolean:suppress-sound:true"]
+                subprocess.Popen(["notify-send", "--app-name=AoA", f"--icon={icon}", *quiet, "--", title, body], stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
             except OSError:
                 pass
 

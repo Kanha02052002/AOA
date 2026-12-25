@@ -17,7 +17,7 @@ aoa = "aoa.cli:main"
 where = ["src"]
 
 [tool.setuptools.package-data]
-aoa = ["assets/*.svg"]
+aoa = ["assets/*"]
 
 [tool.setuptools.dynamic]
 version = { attr = "aoa.__version__" }

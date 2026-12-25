@@ -48,9 +48,6 @@ class Tray:
     def refresh(self) -> None:
         self.glib.idle_add(self._update_once)
 
-    def balloon(self, title: str, body: str) -> None:
-        raise NotImplementedError  # notify-send does this on Linux.
-
     def run(self) -> None:
         self.gtk.main()
 
@@ -66,7 +63,7 @@ class Tray:
         running = status["running"]
         self.indicator.set_icon_full("aoa-awake" if running else "aoa-idle", menu.title(status, time.time()))
         self.indicator.set_label(timing.format_remaining(status["remaining"]) if running else "", "30d 23h")
-        self.indicator.set_menu(self._build(menu.build(status, self.app.autostart(), time.time())))
+        self.indicator.set_menu(self._build(menu.build(status, time.time())))
         return True
 
     def _build(self, items):

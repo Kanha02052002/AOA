@@ -1,7 +1,8 @@
 import json
 import unittest
+from pathlib import Path
 
-from aoa import menu, rules, timing
+from aoa import artwork, menu, rules, timing
 from aoa.config import Config, check
 from aoa.rules import CRITICAL, FAIR, NOMINAL, SERIOUS, Battery, Heat, end_reason, low_power_cause
 
@@ -112,23 +113,30 @@ class Rules(unittest.TestCase):
 
 class Menu(unittest.TestCase):
     def status(self, **changes):
-        return {"running": False, "ends_at": None, "remaining": 0, "warnings": [], "pending": [], "config": Config().to_json(), **changes}
+        return {"running": False, "ends_at": None, "remaining": 0, "warnings": [], "pending": [], "autostart": False, "config": Config().to_json(), **changes}
 
     def labels(self, items):
         return [i.label for i in items if i.label]
 
     def test_idle(self):
-        items = menu.build(self.status(), False, 0)
+        items = menu.build(self.status(), 0)
         self.assertEqual(self.labels(items), ["AoA: no session", "Start 4h", "Start for", "Open AoA", "Options", "Quit"])
         self.assertEqual(items[3].children[0].action, ("request", {"cmd": "start", "seconds": 1800}))
 
     def test_running(self):
-        items = menu.build(self.status(running=True, ends_at=7200, remaining=7200, warnings=["w"]), True, 0)
+        items = menu.build(self.status(running=True, ends_at=7200, remaining=7200, warnings=["w"], autostart=True), 0)
         self.assertIn("End session", self.labels(items))
         self.assertIn("w", self.labels(items))
         options = next(i for i in items if i.label == "Options").children
         self.assertTrue(options[-1].checked)
+        self.assertEqual(options[-1].action[1], {"cmd": "autostart", "on": False})
         self.assertEqual(options[0].action[1], {"cmd": "set", "name": "keep_screen_on", "value": True})
+
+
+class Artwork(unittest.TestCase):
+    def test_the_shipped_icon_is_current(self):
+        file = Path(artwork.__file__).with_name("assets") / "aoa.ico"
+        self.assertEqual(file.read_bytes(), artwork.ico(), "run: python -m aoa.artwork (from src)")
 
 
 if __name__ == "__main__":

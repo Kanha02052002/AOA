@@ -120,8 +120,8 @@ class Platform:
     def suspend(self) -> None:
         raise NotImplementedError
 
-    def notify(self, title: str, body: str) -> None:
-        pass
+    def notify(self, title: str, body: str, sound: bool) -> None:
+        """Show a pop-up. Never blocks and never raises."""
 
     # Recovery and startup
     def arm_backstop(self, paths) -> None:

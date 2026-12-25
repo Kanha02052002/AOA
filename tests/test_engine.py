@@ -30,7 +30,7 @@ class Sessions(unittest.TestCase):
         self.bench.later(10)
         self.assertIsNone(self.engine.session)
         self.assertRestored()
-        self.assertEqual(self.pc.notes, ["5 minutes left", "Session ended"])
+        self.assertEqual(self.pc.notes, ["5m left", "Session ended"])
         self.assertEqual(self.pc.slept, 0)
 
     def test_second_start_and_extend(self):
@@ -132,6 +132,15 @@ class Sessions(unittest.TestCase):
         self.assertTrue(self.pc.awake.screen and self.pc.awake.held)
         self.assertFalse(first.held)
 
+    def test_autostart(self):
+        self.assertFalse(self.engine.status()["autostart"])
+        self.assertTrue(self.bench.ask("autostart", on=True)["status"]["autostart"])
+        self.pc.refuse = {"autostart"}
+        answer = self.bench.ask("autostart", on=False)
+        self.assertFalse(answer["ok"])
+        self.assertTrue(answer["status"]["autostart"])
+        self.assertFalse(self.bench.ask("autostart", on="yes")["ok"])
+
     def test_unreadable_config_is_never_overwritten(self):
         self.bench.paths.config.write_text("{oops")
         self.engine.load_config()
@@ -206,6 +215,72 @@ class Floors(unittest.TestCase):
         self.bench.lid("closed")
         self.assertTrue(self.engine.session)
         self.assertIn("Low power mode", " ".join(self.engine.status()["warnings"]))
+
+
+class Notifications(unittest.TestCase):
+    def setUp(self):
+        self.bench = Bench(self)
+        self.pc, self.engine = self.bench.platform, self.bench.engine
+
+    def titles(self):
+        return [i["title"] for i in self.engine.notices.items]
+
+    def test_history_keeps_what_pop_ups_skip(self):
+        self.bench.ask("set", name="notify_session", value=False)
+        self.bench.ask("start", seconds=600)
+        self.bench.later(700)
+        self.assertEqual(self.pc.notes, [])
+        self.assertEqual(self.titles(), ["Session started", "5m left", "Session ended"])
+        self.assertEqual(self.engine.status()["unread"], 0, "nothing was announced, so nothing was missed")
+
+    def test_unread_until_the_history_is_opened(self):
+        self.bench.ask("start", seconds=600)
+        self.bench.later(700)
+        self.assertEqual(self.engine.status()["unread"], 2)
+        self.assertEqual(self.bench.new_engine().status()["unread"], 2, "the history survives a restart")
+        self.assertEqual(len(self.bench.ask("activity")["items"]), 3)
+        self.assertEqual(self.engine.status()["unread"], 2)
+        self.bench.ask("activity", read=True)
+        self.assertEqual(self.engine.status()["unread"], 0)
+        self.bench.ask("activity-clear")
+        self.assertEqual(self.titles(), [])
+
+    def test_reminder_time_is_a_setting(self):
+        self.bench.ask("set", name="remind_before", value=1800)
+        self.bench.ask("start", seconds=3600)
+        self.bench.later(1790)
+        self.assertEqual(self.pc.notes, [])
+        self.bench.later(20)
+        self.assertEqual(self.pc.notes, ["30m left"])
+        self.bench.ask("set", name="remind_before", value=300)
+        self.bench.later(1500)
+        self.assertEqual(self.pc.notes, ["30m left", "5m left"])
+        self.bench.ask("end")
+        self.bench.ask("set", name="remind_before", value=0)
+        self.bench.ask("start", seconds=600)
+        self.bench.later(595)
+        self.assertEqual(len(self.pc.notes), 2)
+
+    def test_battery_warning_comes_once_per_discharge(self):
+        self.bench.ask("start", seconds=36000)
+        for level, on_ac in ((20, False), (15, False), (14, False), (14, True), (14, False)):
+            self.pc.power = Battery(True, level, on_ac)
+            self.bench.later(35)
+        self.assertEqual([n for n in self.pc.notes if n.startswith("Battery")], ["Battery at 15%", "Battery at 14%"])
+
+    def test_history_is_bounded_and_survives_damage(self):
+        for number in range(70):
+            self.engine.notices.add(number, "session", str(number), "")
+        self.assertEqual((len(self.titles()), self.titles()[-1]), (50, "69"))
+        self.bench.paths.notices.write_text('[{"id": 1}, 7]')
+        self.assertEqual(self.bench.new_engine().notices.items, [])
+
+    def test_a_crash_is_reported_once(self):
+        self.bench.ask("start", seconds=3600)
+        run_backstop(self.pc, self.bench.paths, Log(self.bench.paths.log), now=lambda: self.bench.clock.wall)
+        engine = self.bench.new_engine()
+        engine.startup()
+        self.assertEqual([i["title"] for i in engine.notices.items], ["Session started", "Session interrupted"])
 
 
 class Lid(unittest.TestCase):

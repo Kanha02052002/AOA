@@ -11,7 +11,7 @@ import time
 
 from . import ipc
 from .engine import Engine
-from .platforms.base import Refused, command
+from .platforms.base import command
 from .store import FileLock, LockBusy, Log, Paths
 
 LAUNCH_TIMEOUT = 20
@@ -60,7 +60,7 @@ class App:
                 from .tray_windows import Tray
 
                 self.tray = Tray(self)
-                self.engine.notify = self.tray.balloon
+                self.engine.deliver = self.tray.balloon
             else:
                 from .tray_linux import Tray, Unavailable
 
@@ -96,9 +96,6 @@ class App:
     def quitting(self) -> bool:
         return self.engine.quitting
 
-    def autostart(self) -> bool:
-        return self.platform.autostart()
-
     def act(self, action: tuple) -> None:
         """Off the UI thread, so a slow start never freezes the menu."""
         threading.Thread(target=self._act, args=action, daemon=True).start()
@@ -106,16 +103,10 @@ class App:
     def _act(self, kind: str, value=None) -> None:
         if kind == "panel":
             self.open_panel()
-        elif kind == "autostart":
-            try:
-                self.platform.set_autostart(value, command("run"))
-            except (Refused, OSError) as error:
-                self.engine.notify("AoA", f"Start at sign-in could not be changed: {error}")
-            self.engine.on_change()
         elif kind == "request":
             answer = self.ask(value)
             if not answer["ok"]:
-                self.engine.notify("AoA", answer["message"])
+                self.engine.deliver("That did not work", answer["message"], False)
 
     def open_panel(self) -> None:
         if self._panel is None or self._panel.poll() is not None:
