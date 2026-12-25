@@ -1,0 +1,132 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AoA: keep a laptop awake with the lid closed</title>
+<meta name="description" content="AoA keeps a Windows or Linux laptop awake for the time you set, lid open or closed, then puts every setting back.">
+<meta property="og:title" content="AoA: keep a laptop awake with the lid closed">
+<meta property="og:description" content="For Windows and Linux. Set a time, close the lid, and every setting goes back when it is up.">
+<meta name="theme-color" content="#1a1a1d">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<a class="skip" href="#download">Skip to download</a>
+
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="sun" viewBox="-50 -50 100 100">
+    <circle r="23"/>
+    <g stroke="currentColor" stroke-width="8">
+      <path d="M31 0H47M-31 0H-47M0 31V47M0-31V-47M21.9 21.9 33.2 33.2M-21.9 21.9-33.2 33.2M21.9-21.9 33.2-33.2M-21.9-21.9-33.2-33.2"/>
+    </g>
+  </symbol>
+</svg>
+
+<header class="hero" id="top">
+  <div class="sky" aria-hidden="true">
+    <svg class="stars" data-drift="0.12"></svg>
+    <div class="halo"><i></i><i></i><i></i><svg class="sun"><use href="#sun"/></svg></div>
+    <svg class="hill far" data-drift="0.34" viewBox="0 0 1440 360" preserveAspectRatio="none"><path d="M0 190C120 150 210 96 340 118S560 214 700 176 900 60 1060 84s210 118 380 78V360H0Z"/></svg>
+    <svg class="hill mid" data-drift="0.2" viewBox="0 0 1440 300" preserveAspectRatio="none"><path d="M0 120C160 176 260 190 420 150S700 52 860 92s240 116 370 98 150-52 210-60V300H0Z"/></svg>
+    <svg class="hill near" data-drift="0.06" viewBox="0 0 1440 220" preserveAspectRatio="none"><path d="M0 96C200 40 380 60 560 104S900 168 1080 132s260-64 360-50V220H0Z"/></svg>
+  </div>
+
+  <nav>
+    <a class="brand" href="#top"><svg class="mark"><use href="#sun"/></svg>AoA</a>
+    <a href="#night">How it works</a>
+    <a href="https://github.com/Kanha02052002/AOA">GitHub</a>
+  </nav>
+
+  <div class="pitch">
+    <h1>Close the lid and keep it running</h1>
+    <p>AoA keeps a Windows or Linux laptop awake for the time you set. When the time is up, every setting goes back to how it was.</p>
+    <div class="actions">
+      <a class="button main" href="#download">Download</a>
+      <a class="button" href="#night">Watch a session</a>
+    </div>
+  </div>
+</header>
+
+<main>
+<section class="night" id="night">
+  <h2>Four hours, one scroll</h2>
+  <div class="track">
+    <div class="stage" aria-hidden="true">
+      <div class="window">
+        <div class="bar"><svg class="mark"><use href="#sun"/></svg>AoA<span></span></div>
+        <div class="tabs"><b>Session</b><span>Activity</span><span>Settings</span></div>
+        <div class="dial">
+          <svg class="arc" viewBox="0 0 332 200">
+            <g class="dots"></g>
+            <use class="arc-sun" href="#sun" x="-16" y="-16" width="32" height="32"/>
+          </svg>
+          <div class="figure">4:00:00</div>
+          <div class="until">Awake until 01:00</div>
+          <div class="ends"><span>21:00</span><span>01:00</span></div>
+        </div>
+        <div class="adds"><span>Add 30m</span><span>Add 1h</span><span>Add 4h</span></div>
+        <div class="hold">Hold to end</div>
+      </div>
+      <div class="laptop">
+        <div class="lid"></div>
+        <div class="base"><i></i></div>
+        <p class="says">Awake, lid open</p>
+      </div>
+    </div>
+
+    <ol class="steps">
+      <li data-at="0"><time>21:00</time><h3>You press Start</h3><p>Drag the sun or type a time, from a minute to 30 days. AoA holds off sleep and the lid switch.</p></li>
+      <li data-at="0.18"><time>21:43</time><h3>You close the lid</h3><p>The work goes on. Audio is muted, low power mode turns on and chat apps freeze until you are back. You choose which of these happen.</p></li>
+      <li data-at="0.62"><time>23:29</time><h3>It watches the battery</h3><p>On battery, low power mode turns on below 40% and the session ends below 10%, before the laptop runs flat. You can change both numbers.</p></li>
+      <li data-at="0.97917"><time>00:55</time><h3>Five minutes left</h3><p>A notification tells you, at a time you can choose. Anything you miss waits in the Activity tab.</p></li>
+      <li data-at="1"><time>01:00</time><h3>Time is up</h3><p>The lid switch, sound, power mode and frozen apps all go back. If the lid is still closed, the laptop goes to sleep as usual.</p></li>
+    </ol>
+  </div>
+</section>
+
+<section class="download" id="download">
+  <div class="intro">
+    <h2>Download AoA</h2>
+    <p>One script installs the app and anything it needs, then opens it. It works without administrator rights and asks for them only if a step fails.</p>
+  </div>
+  <div class="panel">
+    <div class="picker" role="tablist" aria-label="System">
+      <button role="tab" id="tab-windows" aria-controls="for-windows" aria-selected="true">Windows</button>
+      <button role="tab" id="tab-linux" aria-controls="for-linux" aria-selected="false" tabindex="-1">Linux</button>
+    </div>
+    <div role="tabpanel" id="for-windows" aria-labelledby="tab-windows">
+      <a class="button main" href="https://github.com/Kanha02052002/AOA/archive/refs/heads/main.zip">Download for Windows <small>zip</small></a>
+      <p>Extract the zip and double-click <code>install.cmd</code>. For Windows 10 and 11.</p>
+      <p class="or">Or paste this into PowerShell</p>
+      <div class="command"><code>irm https://raw.githubusercontent.com/Kanha02052002/AOA/main/scripts/install.ps1 | iex</code><button type="button">Copy</button></div>
+    </div>
+    <div role="tabpanel" id="for-linux" aria-labelledby="tab-linux">
+      <a class="button main" href="https://github.com/Kanha02052002/AOA/archive/refs/heads/main.tar.gz">Download for Linux <small>tar.gz</small></a>
+      <p>Extract it and run <code>./scripts/install.sh</code>. For distributions with systemd. Missing system packages need <code>sudo</code>.</p>
+      <p class="or">Or paste this into a terminal</p>
+      <div class="command"><code>curl -fsSL https://raw.githubusercontent.com/Kanha02052002/AOA/main/scripts/install.sh | sh</code><button type="button">Copy</button></div>
+    </div>
+  </div>
+</section>
+
+<section class="facts">
+  <h2>Before you rely on it</h2>
+  <dl>
+    <div><dt>Keep it ventilated</dt><dd>A laptop that cannot sleep gets hot. Leave it on a stable, open surface, never in a closed bag.</dd></div>
+    <div><dt>Try a short session first</dt><dd>AoA is new. Its parts are tested, but nobody has yet tested it by closing a real lid. Watch one short session on your laptop first.</dd></div>
+    <div><dt>Plug in for long nights</dt><dd>On battery, some Windows laptops with Modern Standby can sleep anyway. Run <code>aoa doctor</code> to see what yours supports.</dd></div>
+    <div><dt>If AoA crashes</dt><dd>A recovery job checks every minute during a session and puts your settings back.</dd></div>
+    <div><dt>Private</dt><dd>The app makes no network requests. Only the installer downloads anything.</dd></div>
+    <div><dt>Free and open source</dt><dd>MIT licensed. Inspired by <a href="https://github.com/krishhgg/Insomnia">Insomnia</a> for macOS. <a href="https://github.com/Kanha02052002/AOA#readme">Read the full guide</a></dd></div>
+  </dl>
+</section>
+</main>
+
+<footer>
+  <div class="horizon" aria-hidden="true"><svg class="sun"><use href="#sun"/></svg></div>
+  <p><span>AoA</span><a href="https://github.com/Kanha02052002/AOA">Source</a><a href="https://github.com/Kanha02052002/AOA/issues">Report a problem</a><a href="#top">Back to top</a></p>
+</footer>
+<script src="site.js"></script>
+</body>
+</html>
