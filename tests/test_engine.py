@@ -1,4 +1,5 @@
 import json
+import threading
 import unittest
 
 from aoa.recovery import run_backstop
@@ -136,6 +137,26 @@ class Sessions(unittest.TestCase):
         self.engine.load_config()
         self.assertFalse(self.bench.ask("set", name="end_floor", value=20)["ok"])
         self.assertEqual(self.bench.paths.config.read_text(), "{oops")
+
+    def test_status_can_be_read_while_sessions_come_and_go(self):
+        done, problems = threading.Event(), []
+
+        def read():
+            while not done.is_set():
+                try:
+                    status = self.engine.status()
+                    self.assertEqual(status["running"], status["ends_at"] is not None)
+                except Exception as error:
+                    problems.append(repr(error))
+
+        reader = threading.Thread(target=read)
+        reader.start()
+        for _ in range(40):
+            self.bench.ask("start", seconds=600)
+            self.bench.ask("end")
+        done.set()
+        reader.join()
+        self.assertEqual(problems, [])
 
     def test_bad_requests_are_answered(self):
         for message in ({"cmd": "start"}, {"cmd": "start", "seconds": "x"}, {"cmd": "start", "seconds": -1}, {"cmd": "nope"}, {}, {"cmd": "set", "name": "x", "value": 1}):

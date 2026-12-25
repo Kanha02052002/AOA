@@ -195,9 +195,10 @@ class Engine:
     def remaining(self) -> float:
         """The shorter of the wall clock's and the steady clock's answer, so
         setting the clock back never lengthens a session."""
-        if not self.session:
+        session = self.session  # The tray asks from another thread; read it once.
+        if not session:
             return 0
-        return max(min(self.session.ends_at - self.clock(), self._mono_end - self.mono()), 0)
+        return max(min(session.ends_at - self.clock(), self._mono_end - self.mono()), 0)
 
     def start(self, seconds: int) -> str:
         if self.session:
@@ -583,9 +584,10 @@ class Engine:
 
     def status(self) -> dict:
         entries = self._entries_or_none() or []
+        session = self.session  # The tray asks from another thread; read it once.
         return {
-            "running": self.session is not None,
-            "ends_at": self.session.ends_at if self.session else None,
+            "running": session is not None,
+            "ends_at": session.ends_at if session else None,
             "remaining": self.remaining(),
             "lid_closed": self._lid_raw,
             "low_power": self._low_power,
