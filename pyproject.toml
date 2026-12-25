@@ -1,0 +1,23 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "aoa-awake"
+description = "Timed keep-awake sessions for Windows and Linux laptops"
+readme = "README.md"
+requires-python = ">=3.10"
+license = { file = "LICENSE" }
+dynamic = ["version"]
+
+[project.scripts]
+aoa = "aoa.cli:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.setuptools.package-data]
+aoa = ["assets/*.svg"]
+
+[tool.setuptools.dynamic]
+version = { attr = "aoa.__version__" }
