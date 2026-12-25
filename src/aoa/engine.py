@@ -122,9 +122,9 @@ class Engine:
         command, extra = message.get("cmd"), {}
         try:
             if command == "start":
-                text = self.start(int(message["seconds"]))
+                text = self.start(timing.length_from_json(message["seconds"]))
             elif command == "extend":
-                text = self.extend(int(message["seconds"]))
+                text = self.extend(timing.length_from_json(message["seconds"]))
             elif command == "end":
                 text = self.end("user")
             elif command == "status":
@@ -243,7 +243,7 @@ class Engine:
             return 0
         return max(min(session.ends_at - self.clock(), self._mono_end - self.mono()), 0)
 
-    def start(self, seconds: int) -> str:
+    def start(self, seconds: float) -> str:
         if self.session:
             raise Failure("a session is already running; use extend")
         if seconds <= 0:
@@ -285,17 +285,19 @@ class Engine:
         self._warn("awake", " ".join(self.platform.awake_warnings(self.battery.on_ac)))
         if self._lid_raw:
             self._lid_due = self.mono()
-        until = timing.format_end(session.ends_at, session.started_at)
+        until = "you end it" if session.endless else timing.format_end(session.ends_at, session.started_at)
         self.log(f"session started until {until}")
         self._tell("session", "Session started", f"Awake until {until}.", popup=False)
         self.on_change()
         return self.status_line()
 
-    def extend(self, seconds: int) -> str:
+    def extend(self, seconds: float) -> str:
         if not self.session or self.remaining() <= 0:
             raise Failure("no session is running")
         if seconds <= 0:
             raise Failure("the duration must be positive")
+        if self.session.endless:
+            raise Failure("the session already has no time limit")
         updated = timing.extended(self.session, seconds, self.clock(), self.config.max_duration)
         added = updated.ends_at - self.session.ends_at
         if added < 1:
@@ -307,7 +309,7 @@ class Engine:
         self.session = updated
         self._mono_end += added
         self._reminded = self._too_late_to_remind()
-        self.log(f"session extended by {timing.format_remaining(added)}")
+        self.log("session extended " + ("with no time limit" if updated.endless else f"by {timing.format_remaining(added)}"))
         self.on_change()
         return self.status_line()
 
@@ -635,17 +637,23 @@ class Engine:
         if not self.session:
             return "no session is running"
         now = self.clock()
-        line = f"running until {timing.format_end(self.session.ends_at, now)} ({timing.format_remaining(self.remaining())} left)"
+        if self.session.endless:
+            line = f"running with no time limit ({timing.format_remaining(now - self.session.started_at)} so far)"
+        else:
+            line = f"running until {timing.format_end(self.session.ends_at, now)} ({timing.format_remaining(self.remaining())} left)"
         return line + "".join(f"\nwarning: {w}" for w in self.warnings.values())
 
     def status(self) -> dict:
         entries = self._entries_or_none() or []
         session = self.session  # The tray asks from another thread; read it once.
+        timed = None if session and session.endless else session
         return {
             "running": session is not None,
-            "ends_at": session.ends_at if session else None,
-            "length": session.ends_at - session.started_at if session else None,
-            "remaining": self.remaining(),
+            "endless": bool(session and session.endless),  # Then the next three that say when are null.
+            "ends_at": timed.ends_at if timed else None,
+            "length": timed.ends_at - timed.started_at if timed else None,
+            "remaining": None if session and not timed else self.remaining(),
+            "elapsed": max(self.clock() - session.started_at, 0) if session else 0,
             "unread": self.notices.unread,
             "latest": self.notices.items[-1] if self.notices.items else None,
             "lid_closed": self._lid_raw,

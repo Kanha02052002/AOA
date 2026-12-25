@@ -15,6 +15,19 @@ class Timing(unittest.TestCase):
             with self.assertRaises(ValueError, msg=text):
                 timing.parse_duration(text)
 
+    def test_no_limit(self):
+        for text in ("forever", "No limit", "UNLIMITED"):
+            self.assertEqual(timing.parse_length(text), timing.NO_LIMIT)
+        self.assertEqual(timing.parse_length("2h"), 7200)
+        session = timing.new_session(100, timing.NO_LIMIT, 3600)
+        saved = json.loads(json.dumps(session.to_json(), allow_nan=False))
+        self.assertIsNone(saved["ends_at"])
+        self.assertEqual(timing.Session.from_json(saved), session)
+        timed = timing.Session(0, 1000, [50])
+        self.assertEqual(timing.extended(timed, timing.NO_LIMIT, 0, 3600), timing.Session(0, timing.NO_LIMIT, [50]))
+        with self.assertRaises(ValueError):
+            timing.Session.from_json({"started_at": 0, "ends_at": float("inf")})
+
     def test_clamp(self):
         self.assertEqual(timing.new_session(100, 5, 3600).ends_at, 160)
         self.assertEqual(timing.new_session(100, 9999, 3600).ends_at, 3700)
@@ -113,7 +126,7 @@ class Rules(unittest.TestCase):
 
 class Menu(unittest.TestCase):
     def status(self, **changes):
-        return {"running": False, "ends_at": None, "remaining": 0, "warnings": [], "pending": [], "autostart": False, "config": Config().to_json(), **changes}
+        return {"running": False, "ends_at": None, "remaining": 0, "endless": False, "elapsed": 0, "warnings": [], "pending": [], "autostart": False, "config": Config().to_json(), **changes}
 
     def labels(self, items):
         return [i.label for i in items if i.label]

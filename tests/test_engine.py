@@ -217,6 +217,48 @@ class Floors(unittest.TestCase):
         self.assertIn("Low power mode", " ".join(self.engine.status()["warnings"]))
 
 
+class NoLimit(unittest.TestCase):
+    def setUp(self):
+        self.bench = Bench(self)
+        self.pc, self.engine = self.bench.platform, self.bench.engine
+
+    def test_it_runs_until_ended(self):
+        self.bench.ask("set", name="max_duration", value=3600)
+        self.assertIn("no time limit", self.bench.ask("start", seconds=None)["message"])
+        self.bench.later(400 * 86400, step=3600)
+        status = self.engine.status()
+        json.dumps(status, allow_nan=False)
+        self.assertEqual((status["endless"], status["ends_at"], status["remaining"], status["elapsed"]), (True, None, None, 400 * 86400))
+        self.assertTrue(self.pc.awake.held)
+        self.assertEqual(self.pc.notes, [])
+        self.assertFalse(self.bench.ask("extend", seconds=60)["ok"])
+        self.assertIsNotNone(self.engine.next_due())
+        self.bench.ask("end")
+        self.assertEqual((self.pc.lid_action, self.pc.awake.held), (1, False))
+
+    def test_the_battery_still_ends_it(self):
+        self.bench.ask("start", seconds=None)
+        self.pc.power = Battery(True, 9, False)
+        self.bench.later(35)
+        self.assertIsNone(self.engine.session)
+        self.assertEqual(self.pc.lid_action, 1)
+
+    def test_a_timed_session_can_lose_its_limit(self):
+        self.bench.ask("start", seconds=600)
+        self.bench.later(400)
+        self.assertEqual(self.pc.notes, ["5m left"])
+        self.assertTrue(self.bench.ask("extend", seconds=None)["status"]["endless"])
+        self.bench.later(86400, step=600)
+        self.assertTrue(self.engine.session)
+
+    def test_a_crash_is_still_undone(self):
+        self.bench.ask("start", seconds=None)
+        self.pc.awake.held = False
+        run_backstop(self.pc, self.bench.paths, Log(self.bench.paths.log), now=lambda: self.bench.clock.wall)
+        self.assertEqual(self.pc.lid_action, 1)
+        self.assertFalse(self.bench.paths.session.exists())
+
+
 class Notifications(unittest.TestCase):
     def setUp(self):
         self.bench = Bench(self)

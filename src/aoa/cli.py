@@ -12,7 +12,7 @@ from .config import Config, check
 from .platforms.base import Refused, command
 from .recovery import run_backstop
 from .store import FileLock, LockBusy, Log, Paths, read_json, write_json
-from .timing import parse_duration
+from .timing import length_to_json, parse_duration, parse_length
 
 
 def parser() -> argparse.ArgumentParser:
@@ -26,8 +26,8 @@ def parser() -> argparse.ArgumentParser:
         return commands.add_parser(name, help=text, description=text, parents=[common], **options)
 
     start = add("start", "start a session, launching AoA if needed")
-    start.add_argument("duration", nargs="*", help="90m, 2h, 1h30m or seconds; default: the default_duration setting")
-    add("extend", "add time to the running session").add_argument("duration", nargs="+")
+    start.add_argument("duration", nargs="*", help="90m, 2h, 1h30m, seconds, or forever for no time limit; default: the default_duration setting")
+    add("extend", "add time to the running session").add_argument("duration", nargs="+", help="30m, 2h, or forever to remove the time limit")
     add("end", "end the session and undo its changes")
     add("status", "show the session").add_argument("--json", action="store_true")
     add("panel", "open the control window")
@@ -96,13 +96,13 @@ def dispatch(options) -> int:
         return panel(paths)
     if name == "start":
         if options.duration:
-            seconds = parse_duration(" ".join(options.duration))
+            seconds = parse_length(" ".join(options.duration))
         else:
             seconds = Config.from_json(read_json(paths.config) or {})[0].default_duration
         app.ensure_running(paths)
-        return ask({"cmd": "start", "seconds": seconds})
+        return ask({"cmd": "start", "seconds": length_to_json(seconds)})
     if name == "extend":
-        return ask({"cmd": "extend", "seconds": parse_duration(" ".join(options.duration))})
+        return ask({"cmd": "extend", "seconds": length_to_json(parse_length(" ".join(options.duration)))})
     if name == "status":
         return show_status(paths, options.json)
     if name == "activity":

@@ -1,7 +1,9 @@
 # AoA
 
-Keep a Windows or Linux laptop awake for a set time, with the lid open or
-closed. When the time is up, everything goes back to how it was.
+Keep a Windows or Linux laptop awake for a set time, or until you end it, with
+the lid open or closed. Afterwards everything goes back to how it was.
+
+[Watch the 50 second demo](docs/demo/aoa.mp4) (with sound).
 
 AoA is a tray app and a command. It brings the behaviour of
 [Insomnia](https://github.com/krishhgg/Insomnia), a macOS menu bar app by Krish
@@ -52,8 +54,9 @@ and changes nothing.
 
 Open AoA from the Start menu, your applications menu or the tray icon.
 
-- **Session.** Drag the sun or type a time, then press Start. While a session
-  runs, the sun crosses the arc. Add time, or hold the button to end early.
+- **Session.** Drag the sun or type a time, then press Start, or start with no
+  time limit. While a session runs, the sun crosses the arc. Add time, remove
+  the limit, or hold the button to end early.
 - **Activity.** Every notification, also the ones you missed or turned off.
 - **Settings.** Every setting. A change is saved at once.
 
@@ -69,7 +72,8 @@ can be turned off, and they are silent unless you turn the sound on.
 | Command | What it does |
 |---|---|
 | `aoa start 2h` | Start a session. Also `90m`, `1h30m`, `1d 2h` or seconds. |
-| `aoa extend 30m` | Add time. |
+| `aoa start forever` | Start a session with no time limit. |
+| `aoa extend 30m` | Add time. `aoa extend forever` removes the limit. |
 | `aoa status` | Show the session; `--json` for scripts. |
 | `aoa end` | End it and undo its changes. |
 | `aoa panel` | Open the window. |
@@ -80,7 +84,8 @@ can be turned off, and they are silent unless you turn the sound on.
 
 `aoa start` launches the tray app if it is not running. Click the tray icon for
 the window, or right-click it for the menu. A session lasts from 1
-minute to 30 days, and quitting AoA always ends it.
+minute to 30 days, or has no time limit. Without a limit it runs until you end
+it or quit AoA, or until the battery or heat rules end it.
 
 ## When the lid closes
 

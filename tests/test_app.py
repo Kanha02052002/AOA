@@ -74,6 +74,15 @@ class RealProcess(unittest.TestCase):
         self.assertEqual(self.app.wait(10), 0)
         self.assertEqual(self.cli("end")[0], 1)
 
+    def test_no_limit_from_the_command_line(self):
+        code, out, _ = self.cli("start", "forever")
+        self.assertEqual(code, 0)
+        self.assertIn("no time limit", out)
+        status = json.loads(self.cli("status", "--json")[1])
+        self.assertEqual((status["endless"], status["ends_at"]), (True, None))
+        self.assertEqual(self.cli("extend", "forever")[0], 1)
+        self.assertEqual(self.cli("end")[0], 0)
+
     def test_a_killed_app_frees_its_lock_and_leaves_the_journal(self):
         self.assertEqual(self.cli("start", "1h")[0], 0)
         self.app.kill()

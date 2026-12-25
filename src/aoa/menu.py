@@ -35,7 +35,9 @@ def build(status: dict, now: float) -> "list[Item]":
     if not running:
         items.append(Item(f"Start {timing.format_remaining(config['default_duration'])}", ("request", {"cmd": "start", "seconds": config["default_duration"]})))
     choices = [Item(timing.format_remaining(s), ("request", {"cmd": verb, "seconds": s})) for s in config["presets"]]
-    items.append(Item("Add time" if running else "Start for", children=choices))
+    choices.append(Item("No time limit", ("request", {"cmd": verb, "seconds": None})))
+    if not status["endless"]:
+        items.append(Item("Add time" if running else "Start for", children=choices))
     if running:
         items.append(Item("End session", ("request", {"cmd": "end"})))
     items += [Item("Open AoA", ("panel",)), Item()]
@@ -48,6 +50,8 @@ def build(status: dict, now: float) -> "list[Item]":
 def title(status: dict, now: float) -> str:
     if not status["running"]:
         return "AoA: no session"
+    if status["endless"]:
+        return f"Awake until you end it, {timing.format_remaining(status['elapsed'])} so far"
     return f"Awake until {timing.format_end(status['ends_at'], now)}, {timing.format_remaining(status['remaining'])} left"
 
 

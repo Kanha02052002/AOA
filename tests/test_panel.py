@@ -4,7 +4,7 @@ import time
 import unittest
 from unittest import mock
 
-from aoa import panel
+from aoa import panel, timing
 
 from .test_engine import Bench
 
@@ -104,7 +104,34 @@ class Window(unittest.TestCase):
         for step in range(11):
             self.panel._dragged(step / 10)
             self.assertIn(self.panel.picked, self.panel._marks())
-        self.assertEqual(self.panel.picked, 30 * DAY)
+        self.assertEqual(self.panel.picked, timing.NO_LIMIT)
+
+    def test_everything_fits(self):
+        def fits():
+            self.root.update()
+            return self.root.winfo_height() >= self.panel.body.winfo_y() + self.panel.body.winfo_reqheight()
+        self.assertTrue(fits())
+        for seconds in (3600, timing.NO_LIMIT):
+            self.panel._begin(seconds)
+            self.until(lambda: self.panel.running)
+            self.assertTrue(fits())
+            self.panel.send({"cmd": "end"})
+            self.until(lambda: not self.panel.running)
+
+    def test_no_limit(self):
+        self.panel.entry.delete(0, "end")
+        self.panel.entry.insert(0, "forever")
+        self.panel._typed(mock.Mock(keysym="r"))
+        self.panel._start()
+        self.until(lambda: self.panel.running)
+        self.assertTrue(self.panel.endless)
+        self.panel.show("Session")
+        self.panel.send({"cmd": "end"})
+        self.until(lambda: not self.panel.running)
+        self.panel._begin(3600)
+        self.until(lambda: self.panel.running)
+        self.panel.send({"cmd": "extend", "seconds": None})
+        self.until(lambda: self.panel.endless)
 
     def test_every_setting_is_in_the_window(self):
         shown = set()

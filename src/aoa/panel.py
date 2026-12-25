@@ -18,7 +18,7 @@ try:
 except ImportError:
     tk = None
 
-WIDTH, HEIGHT, PAD = 380, 448, 24
+WIDTH, HEIGHT, PAD = 380, 480, 24
 POLL_MS = 1000
 SEND_AFTER = 350  # Let a held stepper settle before saving.
 MINUTE, HOUR, DAY = 60, 3600, 86400
@@ -55,6 +55,10 @@ def day_name(moment: float, now: float) -> str:
     return time.strftime("%A %d %B", then)
 
 
+def length_name(seconds: float) -> str:
+    return "No limit" if seconds == timing.NO_LIMIT else timing.format_remaining(seconds)
+
+
 def sentence(text: str) -> str:
     return text[:1].upper() + text[1:]
 
@@ -67,7 +71,7 @@ class Arc:
 
     def __init__(self, panel, parent, at: float):
         self.kit, px = panel.kit, panel.kit.px
-        self.at, self.running, self.moved, self.dragging = at, False, None, False
+        self.at, self.running, self.endless, self.moved, self.dragging = at, False, False, None, False
         self.canvas = tk.Canvas(parent, width=px(WIDTH - 2 * PAD), height=px(196), bg=w.BACK, highlightthickness=0, bd=0)
         self.x, self.y, self.radius = px(WIDTH - 2 * PAD) / 2, px(160), px(self.RADIUS)
         self.images = [self.kit.shape(px(4), px(4), px(2), color) for color in ("#3A3A3F", w.SUN)]
@@ -114,7 +118,7 @@ class Arc:
         for index, dot in enumerate(self.dots):
             at = index / (self.DOTS - 1)
             # Lit: the time the computer stays awake.
-            lit = at > self.at if self.running else at < self.at
+            lit = self.endless or (at > self.at if self.running else at < self.at)
             self.canvas.itemconfigure(dot, image=self.images[lit], state="hidden" if abs(at - self.at) < gap else "normal")
 
     def _near(self, event) -> bool:
@@ -142,7 +146,7 @@ class Panel:
         px = self.kit.px
         self.status: "dict | None" = None
         self.read_at = 0.0  # When the status came, to count on between answers.
-        self.view, self.running = "", False
+        self.view, self.running, self.endless = "", False, False
         self.tasks: "queue.Queue" = queue.Queue()
         self.answers: "queue.Queue" = queue.Queue()
         self.waiting, self.closing = 0, False
@@ -217,7 +221,7 @@ class Panel:
         command = message["cmd"] if message else "status"
         if not answer["ok"]:
             self.say(answer["message"])
-        if not self.view or (self.view == "Session" and self.running != self.status["running"]):
+        if not self.view or (self.view == "Session" and (self.running, self.endless) != (self.status["running"], self.status["endless"])):
             self.show("Session")
         if command in ("activity", "activity-clear") and self.view == "Activity":
             self._list(answer["items"])
@@ -262,11 +266,11 @@ class Panel:
         if not self.status:
             return
         self._clear()
-        self.view, self.running = view, self.status["running"]
+        self.view, self.running, self.endless = view, self.status["running"], self.status["endless"]
         self.tabs.select(view)
-        self._fit()
         {"Session": self._session, "Activity": self._activity, "Settings": self._settings}[view]()
         self._count()
+        self._fit()
 
     def _leave_field(self, event) -> None:
         """A click elsewhere finishes typing, which Tk leaves to us."""
@@ -312,7 +316,7 @@ class Panel:
         page = tk.Frame(self.body, bg=w.BACK)
         page.pack(fill="both", expand=True, padx=px(PAD), pady=(px(12), px(16)))
         self.arc = Arc(self, page, self.sun_at)
-        self.arc.running = self.running
+        self.arc.running, self.arc.endless = self.running, self.endless
         self.arc.canvas.pack()
         self.foot = self._label(page, "", w.MUTED, self.kit.small)
         self.foot.pack(side="bottom", anchor="w")
@@ -337,16 +341,19 @@ class Panel:
         arc.canvas.bind("<Return>", lambda _event: self._start())
         arc.moved = self._dragged
         config = self.status["config"]
-        self._choose(min(self.chosen or config["default_duration"], config["max_duration"]), glide=True)
-        w.Button(kit, page, "Start", self._start, "main", height=44).pack(fill="x", pady=(px(24), px(12)))
+        chosen = self.chosen or config["default_duration"]
+        self._choose(chosen if chosen == timing.NO_LIMIT else min(chosen, config["max_duration"]), glide=True)
+        w.Button(kit, page, "Start", self._start, "main", height=44).pack(fill="x", pady=(px(24), px(8)))
+        w.Button(kit, page, "Start with no time limit", lambda: self._begin(timing.NO_LIMIT)).pack(fill="x", pady=(0, px(12)))
         self._label(page, "Drag the sun or type a time, like 1h 30m", w.MUTED, kit.small).pack()
 
-    def _marks(self) -> "list[int]":
+    def _marks(self) -> "list[float]":
+        """The stops on the arc. The far end is a session with no limit."""
         config = self.status["config"]
-        return stops(config["max_duration"], *config["presets"], config["default_duration"])
+        return [*stops(config["max_duration"], *config["presets"], config["default_duration"]), timing.NO_LIMIT]
 
-    def _choose(self, seconds: int, glide: bool = False) -> None:
-        text = timing.format_remaining(seconds)
+    def _choose(self, seconds: float, glide: bool = False) -> None:
+        text = length_name(seconds)
         if self.entry.get() != text:
             self.entry.delete(0, "end")
             self.entry.insert(0, text)
@@ -377,28 +384,38 @@ class Panel:
             self.arc.glide(place(self.picked, self._marks()), w.FAST + 60)
         self._count()
 
-    def _parse(self) -> "int | None":
+    def _parse(self) -> "float | None":
         try:
-            seconds = timing.parse_duration(self.entry.get())
+            seconds = timing.parse_length(self.entry.get())
         except ValueError:
             return None
+        if seconds == timing.NO_LIMIT:
+            return seconds
         return seconds if timing.MINIMUM <= seconds <= self.status["config"]["max_duration"] else None
 
     def _start(self) -> None:
         if self.picked:
-            self.send({"cmd": "start", "seconds": self.picked})
+            self._begin(self.picked)
         else:
             self.entry.focus_set()
 
+    def _begin(self, seconds: float) -> None:
+        self.send({"cmd": "start", "seconds": timing.length_to_json(seconds)})
+
     def _running(self, page) -> None:
         kit, px = self.kit, self.kit.px
+        end = w.HoldButton(kit, page, "Hold to end", lambda: self.send({"cmd": "end"}))
+        if self.endless:
+            end.pack(fill="x", pady=(px(24), 0))
+            return
         row = tk.Frame(page, bg=w.BACK)
         row.pack(fill="x", pady=(px(24), px(8)))
-        for index, seconds in enumerate((30 * MINUTE, HOUR, 4 * HOUR)):
+        for index, seconds in enumerate((30 * MINUTE, HOUR, 4 * HOUR, None)):
             row.columnconfigure(index, weight=1, uniform="add")
-            button = w.Button(kit, row, f"Add {timing.format_remaining(seconds)}", lambda s=seconds: self.send({"cmd": "extend", "seconds": s}))
+            text = f"Add {timing.format_remaining(seconds)}" if seconds else "No limit"
+            button = w.Button(kit, row, text, lambda s=seconds: self.send({"cmd": "extend", "seconds": s}), width=72)
             button.grid(row=0, column=index, padx=(px(8) if index else 0, 0), sticky="ew")
-        w.HoldButton(kit, page, "Hold to end", lambda: self.send({"cmd": "end"})).pack(fill="x")
+        end.pack(fill="x")
 
     def _count(self) -> None:
         """Everything on the first view that changes with time."""
@@ -406,14 +423,18 @@ class Panel:
             return
         status, arc, now = self.status, self.arc, time.time()
         if self.running:
-            left = max(status["remaining"] - (time.monotonic() - self.read_at), 0)
-            figure = timing.format_countdown(left)
-            at = 1 - left / max(status["length"], left, 1)
-            texts = {
-                arc.caption: f"Awake until {timing.format_end(status['ends_at'], now)}",
-                arc.left: timing.format_end(status["ends_at"] - status["length"], now),
-                arc.right: timing.format_end(status["ends_at"], now),
-            }
+            since = time.monotonic() - self.read_at
+            if self.endless:  # The sun stands at its highest, and the time counts up.
+                figure, at = timing.format_countdown(status["elapsed"] + since), 0.5
+                texts = {arc.caption: "Awake until you end it", arc.left: timing.format_end(now - status["elapsed"] - since, now), arc.right: "No limit"}
+            else:
+                left = max(status["remaining"] - since, 0)
+                figure, at = timing.format_countdown(left), 1 - left / max(status["length"], left, 1)
+                texts = {
+                    arc.caption: f"Awake until {timing.format_end(status['ends_at'], now)}",
+                    arc.left: timing.format_end(status["ends_at"] - status["length"], now),
+                    arc.right: timing.format_end(status["ends_at"], now),
+                }
             arc.canvas.itemconfigure(arc.figure, text=figure, font=self.kit.figure if len(figure) < 9 else self.kit.figure_small)
             if "sun" not in self.kit.jobs:
                 if abs(at - arc.at) > 0.02:
@@ -429,8 +450,11 @@ class Panel:
             foot = " \u00b7 ".join(facts)
         else:
             marks, longest = self._marks(), timing.format_remaining(status["config"]["max_duration"])
-            caption = f"Awake until {timing.format_end(now + self.picked, now)}" if self.picked else f"From 1m to {longest}"
-            texts = {arc.caption: caption, arc.left: timing.format_remaining(marks[0]), arc.right: longest}
+            if self.picked == timing.NO_LIMIT:
+                caption = "Awake until you end it"
+            else:
+                caption = f"Awake until {timing.format_end(now + self.picked, now)}" if self.picked else f"From 1m to {longest}, or no limit"
+            texts = {arc.caption: caption, arc.left: timing.format_remaining(marks[0]), arc.right: "No limit"}
             foot = ""
             arc.canvas.itemconfigure(arc.caption, fill=w.SOFT if self.picked else w.ALERT)
         for item, text in texts.items():

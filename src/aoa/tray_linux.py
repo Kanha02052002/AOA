@@ -62,7 +62,8 @@ class Tray:
         status = self.app.status()
         running = status["running"]
         self.indicator.set_icon_full("aoa-awake" if running else "aoa-idle", menu.title(status, time.time()))
-        self.indicator.set_label(timing.format_remaining(status["remaining"]) if running else "", "30d 23h")
+        left = "\u221e" if status["endless"] else timing.format_remaining(status["remaining"])
+        self.indicator.set_label(left if running else "", "30d 23h")
         self.indicator.set_menu(self._build(menu.build(status, time.time())))
         return True
 

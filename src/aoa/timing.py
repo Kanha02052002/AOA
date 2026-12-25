@@ -8,6 +8,8 @@ import time
 from dataclasses import dataclass, field
 
 MINIMUM = 60
+NO_LIMIT = math.inf  # A length or an end. JSON has no infinity, so there it is null.
+_NO_LIMIT_WORDS = {"forever", "nolimit", "unlimited", "infinite", "\u221e"}
 _UNITS = {"d": 86400, "h": 3600, "m": 60, "s": 1}
 
 
@@ -17,13 +19,21 @@ class Session:
     ends_at: float
     extensions: list = field(default_factory=list)
 
+    @property
+    def endless(self) -> bool:
+        return self.ends_at == NO_LIMIT
+
     def to_json(self) -> dict:
-        return {"started_at": self.started_at, "ends_at": self.ends_at, "extensions": self.extensions}
+        return {"started_at": self.started_at, "ends_at": None if self.endless else self.ends_at, "extensions": self.extensions}
 
     @staticmethod
     def from_json(raw: dict) -> "Session":
-        started, ends = float(raw["started_at"]), float(raw["ends_at"])
-        if not (math.isfinite(started) and math.isfinite(ends)):
+        started = float(raw["started_at"])
+        if raw["ends_at"] is None:
+            ends = NO_LIMIT
+        elif not math.isfinite(ends := float(raw["ends_at"])):
+            raise ValueError("session times are not finite")
+        if not math.isfinite(started):
             raise ValueError("session times are not finite")
         return Session(started, ends, list(raw.get("extensions", [])))
 
@@ -33,11 +43,14 @@ def clamp(seconds: float, max_duration: float) -> float:
 
 
 def new_session(now: float, seconds: float, max_duration: float) -> Session:
-    return Session(now, now + clamp(seconds, max_duration))
+    """The longest session bounds a length, not the choice of having none."""
+    return Session(now, NO_LIMIT if seconds == NO_LIMIT else now + clamp(seconds, max_duration))
 
 
 def extended(session: Session, extra: float, now: float, max_duration: float) -> Session:
-    """Push the end out by `extra`, never past `now + max_duration`."""
+    """Push the end out by `extra`, never past `now + max_duration`, or away."""
+    if extra == NO_LIMIT:
+        return Session(session.started_at, NO_LIMIT, session.extensions)
     end = min(max(session.ends_at, now) + max(extra, 0), now + max(max_duration, MINIMUM))
     end = max(end, session.ends_at)
     return Session(session.started_at, end, session.extensions + [end - session.ends_at])
@@ -58,6 +71,19 @@ def parse_duration(text: str) -> int:
     if not 0 < seconds <= 2**31 - 1:
         raise ValueError(f"duration out of range: {text!r}")
     return seconds
+
+
+def parse_length(text: str) -> float:
+    """A duration, or NO_LIMIT for words such as `forever` and `no limit`."""
+    return NO_LIMIT if "".join(text.lower().split()) in _NO_LIMIT_WORDS else parse_duration(text)
+
+
+def length_from_json(value) -> float:
+    return NO_LIMIT if value is None else int(value)
+
+
+def length_to_json(seconds: float) -> "int | None":
+    return None if seconds == NO_LIMIT else int(seconds)
 
 
 def format_remaining(seconds: float) -> str:
