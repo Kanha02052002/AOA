@@ -4,12 +4,16 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>AoA: keep a laptop awake with the lid closed</title>
-<meta name="description" content="AoA keeps a Windows or Linux laptop awake for the time you set, lid open or closed, then puts every setting back.">
+<meta name="description" content="AoA keeps a Windows or Linux laptop awake for the time you set or with no limit, lid open or closed, then puts every setting back.">
 <meta property="og:title" content="AoA: keep a laptop awake with the lid closed">
-<meta property="og:description" content="For Windows and Linux. Set a time, close the lid, and every setting goes back when it is up.">
-<meta name="theme-color" content="#1a1a1d">
+<meta property="og:description" content="For Windows and Linux. Set a time or no limit, close the lid, and every setting goes back at the end.">
+<meta name="theme-color" content="#1b1b1f">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="style.css">
+<script>
+// Before the first paint: the visitor's choice, or else the system's.
+document.documentElement.dataset.theme = (() => { try { return localStorage.theme; } catch {} })() || (matchMedia("(prefers-color-scheme: light)").matches ? "light" : "dark");
+</script>
 </head>
 <body>
 <a class="skip" href="#download">Skip to download</a>
@@ -25,34 +29,62 @@
 
 <header class="hero" id="top">
   <div class="sky" aria-hidden="true">
-    <svg class="stars" data-drift="0.12"></svg>
+    <svg class="stars" data-drift="0.52" data-stars="80 0.5 0.7"></svg>
+    <svg class="stars" data-drift="0.4" data-stars="22 1.1 0.8"></svg>
+    <svg class="clouds" data-drift="0.46" viewBox="0 0 1440 360" preserveAspectRatio="xMidYMin slice"><path transform="translate(70 120) scale(1)" d="M20 60a20 20 0 0 1 20-20h34a26 26 0 0 1 50-6h30a18 18 0 0 1 0 36H40A20 20 0 0 1 20 60Z"/><path transform="translate(560 40) scale(0.7)" d="M20 60a20 20 0 0 1 20-20h34a26 26 0 0 1 50-6h30a18 18 0 0 1 0 36H40A20 20 0 0 1 20 60Z"/><path transform="translate(980 150) scale(1.15)" d="M20 60a20 20 0 0 1 20-20h34a26 26 0 0 1 50-6h30a18 18 0 0 1 0 36H40A20 20 0 0 1 20 60Z"/><path transform="translate(1230 50) scale(0.6)" d="M20 60a20 20 0 0 1 20-20h34a26 26 0 0 1 50-6h30a18 18 0 0 1 0 36H40A20 20 0 0 1 20 60Z"/></svg>
     <div class="halo"><i></i><i></i><i></i><svg class="sun"><use href="#sun"/></svg></div>
-    <svg class="hill far" data-drift="0.34" viewBox="0 0 1440 360" preserveAspectRatio="none"><path d="M0 190C120 150 210 96 340 118S560 214 700 176 900 60 1060 84s210 118 380 78V360H0Z"/></svg>
+    <svg class="hill peaks" data-drift="0.42" viewBox="0 0 1440 360" preserveAspectRatio="xMidYMax slice"><path d="M0 214L70 176 128 196 236 104 292 150 352 116 452 200 520 176 640 262H1060L1120 196 1172 214 1262 122 1316 164 1360 142 1440 206V360H0Z"/></svg>
+    <svg class="hill far" data-drift="0.32" viewBox="0 0 1440 360" preserveAspectRatio="none"><path d="M0 190C120 150 210 96 340 118S560 214 700 176 900 60 1060 84s210 118 380 78V360H0Z"/></svg>
     <svg class="hill mid" data-drift="0.2" viewBox="0 0 1440 300" preserveAspectRatio="none"><path d="M0 120C160 176 260 190 420 150S700 52 860 92s240 116 370 98 150-52 210-60V300H0Z"/></svg>
-    <svg class="hill near" data-drift="0.06" viewBox="0 0 1440 220" preserveAspectRatio="none"><path d="M0 96C200 40 380 60 560 104S900 168 1080 132s260-64 360-50V220H0Z"/></svg>
+  </div>
+  <div class="front" aria-hidden="true">
+    <svg class="hill near" data-drift="0.09" viewBox="0 0 1440 220" preserveAspectRatio="none"><path d="M0 96C200 40 380 60 560 104S900 168 1080 132s260-64 360-50V220H0Z"/></svg>
+    <svg class="trees" data-drift="0" viewBox="0 0 1440 160" preserveAspectRatio="xMidYMax slice"><path d="M0 132Q720 104 1440 132V160H0ZM6 78L14 102H10L17 118H12L20 136H-8L0 118H-5L2 102H-2ZM24 77L32 102H28L35 118H30L38 135H10L18 118H13L20 102H16ZM41 94L47 111H44L49 122H45L51 134H32L38 122H34L39 111H36ZM59 58L69 90H65L74 111H67L78 134H41L52 111H45L54 90H50ZM71 100L75 114H73L77 123H74L79 133H63L67 123H64L68 114H66ZM95 102L99 115H97L100 124H97L102 133H87L92 124H89L93 115H91ZM123 68L132 95H128L136 113H130L139 132H108L117 113H111L119 95H115ZM143 104L147 115H145L149 123H146L150 131H137L141 123H138L142 115H140ZM161 94L166 109H164L168 120H165L170 130H153L158 120H154L159 109H157ZM174 79L181 101H178L184 115H179L187 130H162L170 115H165L171 101H168ZM200 77L207 99H203L210 114H205L212 129H187L195 114H190L196 99H193ZM226 70L233 95H230L237 111H231L240 129H212L220 111H215L222 95H218ZM247 54L256 85H252L261 106H254L264 128H229L239 106H232L242 85H237ZM287 70L295 94H291L298 110H292L301 127H273L281 110H276L283 94H279ZM306 90L311 106H309L313 116H310L315 127H298L303 116H299L304 106H302ZM336 86L341 103H339L344 114H340L346 126H326L332 114H328L333 103H331ZM370 62L378 89H374L382 106H376L385 125H355L364 106H358L366 89H362ZM392 95L396 108H394L398 116H395L400 125H385L390 116H387L390 108H389ZM433 64L441 89H437L445 106H439L448 124H419L428 106H422L429 89H426ZM452 79L458 98H455L460 111H456L463 124H441L448 111H443L449 98H446ZM486 102L489 111H487L490 117H488L491 123H480L484 117H482L484 111H483ZM549 79L555 97H552L558 110H553L560 123H539L545 110H541L546 97H543ZM575 103L578 111H577L579 117H577L580 123H570L573 117H571L574 111H573ZM637 102L640 110H639L641 116H639L642 122H633L636 116H634L636 110H635ZM690 103L692 111H691L693 116H692L694 122H685L688 116H686L688 111H687ZM722 92L726 104H724L728 113H725L729 122H714L719 113H716L720 104H718ZM771 102L774 110H773L775 116H773L776 122H766L769 116H767L770 110H768ZM864 79L870 97H867L873 109H869L875 123H854L860 109H856L862 97H859ZM937 97L940 108H938L942 115H939L943 123H930L934 115H932L935 108H933ZM998 79L1004 98H1001L1007 110H1002L1009 124H987L993 110H989L995 98H992ZM1052 95L1056 108H1054L1058 116H1055L1059 125H1045L1049 116H1046L1050 108H1048ZM1093 89L1098 105H1096L1100 115H1097L1102 126H1085L1090 115H1086L1091 105H1089ZM1109 100L1113 111H1111L1114 118H1112L1116 126H1103L1107 118H1104L1108 111H1106ZM1135 76L1141 97H1138L1145 111H1140L1147 127H1122L1130 111H1125L1131 97H1128ZM1161 57L1170 87H1166L1175 106H1168L1178 127H1144L1154 106H1148L1156 87H1152ZM1191 61L1200 89H1195L1204 108H1197L1207 128H1174L1184 108H1178L1186 89H1182ZM1205 58L1215 88H1210L1219 107H1212L1222 128H1189L1199 107H1192L1201 88H1196ZM1232 94L1236 109H1234L1239 119H1235L1240 129H1223L1228 119H1225L1229 109H1227ZM1266 94L1271 109H1269L1273 119H1270L1275 130H1257L1263 119H1259L1264 109H1261ZM1300 71L1308 96H1304L1311 113H1306L1314 131H1286L1294 113H1288L1296 96H1292ZM1316 102L1320 115H1318L1322 123H1319L1323 132H1309L1314 123H1311L1315 115H1313ZM1342 64L1351 93H1347L1356 112H1349L1359 132H1326L1336 112H1329L1338 93H1333ZM1359 70L1368 97H1364L1371 114H1365L1374 133H1344L1353 114H1347L1355 97H1351ZM1374 63L1383 93H1378L1387 112H1380L1391 134H1357L1367 112H1360L1369 93H1364ZM1384 72L1392 98H1388L1396 115H1390L1399 134H1370L1378 115H1372L1380 98H1376ZM1408 89L1414 108H1411L1417 121H1413L1419 135H1397L1404 121H1399L1405 108H1402ZM1432 105L1436 118H1434L1438 126H1435L1439 136H1425L1429 126H1426L1430 118H1428Z"/></svg>
   </div>
 
   <nav>
     <a class="brand" href="#top"><svg class="mark"><use href="#sun"/></svg>AoA</a>
+    <a href="#demo">Demo</a>
     <a href="#night">How it works</a>
-    <a href="https://github.com/Kanha02052002/AOA">GitHub</a>
+    <a class="source" href="https://github.com/Kanha02052002/AOA">GitHub</a>
+    <button class="theme" type="button" hidden>
+      <svg class="to-light" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 3v2M12 19v2M3 12h2M19 12h2M5.600 5.600 7 7M17 17l1.400 1.400M5.600 18.400 7 17M17 7l1.400-1.400"/></svg>
+      <svg class="to-dark" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.500A8.500 8.500 0 0 1 9.500 4 8.500 8.500 0 1 0 20 14.500Z"/></svg>
+    </button>
   </nav>
 
-  <div class="pitch">
+  <div class="pitch" data-drift="0.24">
     <h1>Close the lid and keep it running</h1>
-    <p>AoA keeps a Windows or Linux laptop awake for the time you set. When the time is up, every setting goes back to how it was.</p>
+    <p>AoA keeps a Windows or Linux laptop awake for the time you set, or until you end it. Then every setting goes back to how it was.</p>
     <div class="actions">
       <a class="button main" href="#download">Download</a>
-      <a class="button" href="#night">Watch a session</a>
+      <a class="button" href="#demo">Watch the demo</a>
     </div>
   </div>
 </header>
 
 <main>
+<section class="demo" id="demo" data-scene>
+  <svg class="stars" data-depth="0.34" data-stars="70 0.5 0.8" aria-hidden="true"></svg>
+  <svg class="stars" data-depth="0.18" data-stars="18 1.1 0.8" aria-hidden="true"></svg>
+  <h2>See it in 50 seconds</h2>
+  <figure>
+    <div class="player" data-length="49">
+    <video controls playsinline preload="none" width="1920" height="1080" poster="demo/poster.jpg">
+      <source src="demo/aoa.mp4" type="video/mp4">
+      <track kind="captions" src="demo/aoa.vtt" srclang="en" label="English">
+      <a href="demo/aoa.mp4">Download the video</a>
+    </video>
+    </div>
+    <figcaption>The real app, with four hours sped up. The voice is computer-generated.</figcaption>
+  </figure>
+</section>
+
 <section class="night" id="night">
   <h2>Four hours, one scroll</h2>
   <div class="track">
     <div class="stage" aria-hidden="true">
+      <svg class="stars turning" data-stars="60 0.5 0.8"></svg>
       <div class="window">
         <div class="bar"><svg class="mark"><use href="#sun"/></svg>AoA<span></span></div>
         <div class="tabs"><b>Session</b><span>Activity</span><span>Settings</span></div>
@@ -65,7 +97,7 @@
           <div class="until">Awake until 01:00</div>
           <div class="ends"><span>21:00</span><span>01:00</span></div>
         </div>
-        <div class="adds"><span>Add 30m</span><span>Add 1h</span><span>Add 4h</span></div>
+        <div class="adds"><span>Add 30m</span><span>Add 1h</span><span>Add 4h</span><span>No limit</span></div>
         <div class="hold">Hold to end</div>
       </div>
       <div class="laptop">
@@ -76,7 +108,7 @@
     </div>
 
     <ol class="steps">
-      <li data-at="0"><time>21:00</time><h3>You press Start</h3><p>Drag the sun or type a time, from a minute to 30 days. AoA holds off sleep and the lid switch.</p></li>
+      <li data-at="0"><time>21:00</time><h3>You press Start</h3><p>Drag the sun or type a time, from a minute to 30 days, or choose no limit. AoA holds off sleep and the lid switch.</p></li>
       <li data-at="0.18"><time>21:43</time><h3>You close the lid</h3><p>The work goes on. Audio is muted, low power mode turns on and chat apps freeze until you are back. You choose which of these happen.</p></li>
       <li data-at="0.62"><time>23:29</time><h3>It watches the battery</h3><p>On battery, low power mode turns on below 40% and the session ends below 10%, before the laptop runs flat. You can change both numbers.</p></li>
       <li data-at="0.97917"><time>00:55</time><h3>Five minutes left</h3><p>A notification tells you, at a time you can choose. Anything you miss waits in the Activity tab.</p></li>
@@ -84,6 +116,17 @@
     </ol>
   </div>
 </section>
+
+<div class="valley" data-scene aria-hidden="true">
+  <svg class="stars" data-depth="0.5" data-stars="60 0.5 0.8"></svg>
+  <svg class="clouds" data-depth="0.36" viewBox="0 0 1440 360" preserveAspectRatio="xMidYMin slice"><path transform="translate(70 120) scale(1)" d="M20 60a20 20 0 0 1 20-20h34a26 26 0 0 1 50-6h30a18 18 0 0 1 0 36H40A20 20 0 0 1 20 60Z"/><path transform="translate(560 40) scale(0.7)" d="M20 60a20 20 0 0 1 20-20h34a26 26 0 0 1 50-6h30a18 18 0 0 1 0 36H40A20 20 0 0 1 20 60Z"/><path transform="translate(980 150) scale(1.15)" d="M20 60a20 20 0 0 1 20-20h34a26 26 0 0 1 50-6h30a18 18 0 0 1 0 36H40A20 20 0 0 1 20 60Z"/><path transform="translate(1230 50) scale(0.6)" d="M20 60a20 20 0 0 1 20-20h34a26 26 0 0 1 50-6h30a18 18 0 0 1 0 36H40A20 20 0 0 1 20 60Z"/></svg>
+  <svg class="moon" data-depth="0.42" viewBox="0 0 64 64"><path d="M40 6A27 27 0 1 0 58 40 22 22 0 0 1 40 6Z"/></svg>
+  <svg class="hill peaks" data-depth="0.3" viewBox="0 0 1440 360" preserveAspectRatio="xMidYMax slice"><path d="M0 214L70 176 128 196 236 104 292 150 352 116 452 200 520 176 640 262H1060L1120 196 1172 214 1262 122 1316 164 1360 142 1440 206V360H0Z"/></svg>
+  <svg class="hill far" data-depth="0.2" viewBox="0 0 1440 360" preserveAspectRatio="none"><path d="M0 190C120 150 210 96 340 118S560 214 700 176 900 60 1060 84s210 118 380 78V360H0Z"/></svg>
+  <svg class="hill mid" data-depth="0.12" viewBox="0 0 1440 300" preserveAspectRatio="none"><path d="M0 120C160 176 260 190 420 150S700 52 860 92s240 116 370 98 150-52 210-60V300H0Z"/></svg>
+  <svg class="hill near" data-depth="0.05" viewBox="0 0 1440 220" preserveAspectRatio="none"><path d="M0 96C200 40 380 60 560 104S900 168 1080 132s260-64 360-50V220H0Z"/></svg>
+  <svg class="trees" viewBox="0 0 1440 160" preserveAspectRatio="xMidYMax slice"><path d="M0 132Q720 104 1440 132V160H0ZM6 72L14 99H10L18 117H12L21 136H-9L-0 117H-6L2 99H-2ZM21 88L27 108H24L30 121H25L32 135H9L16 121H12L17 108H14ZM38 81L45 103H42L48 118H43L51 135H25L33 118H28L34 103H31ZM63 79L70 102H66L73 117H68L76 134H49L57 117H52L59 102H55ZM76 47L87 83H82L93 107H84L97 133H55L68 107H59L70 83H65ZM92 81L99 103H96L102 117H97L105 133H80L87 117H82L89 103H85ZM115 95L120 111H117L122 121H118L124 132H106L111 121H108L112 111H110ZM133 60L142 90H138L147 110H140L150 131H116L126 110H120L128 90H124ZM153 68L161 94H157L165 112H159L168 131H137L146 112H140L148 94H144ZM171 92L176 108H173L178 119H175L180 130H162L167 119H164L168 108H166ZM195 77L202 99H198L205 114H200L207 129H182L190 114H185L191 99H188ZM226 74L233 97H229L236 112H231L239 129H213L220 112H215L222 97H218ZM251 73L259 96H255L262 111H257L265 128H238L246 111H241L248 96H244ZM275 58L284 87H279L288 107H281L291 127H258L268 107H261L270 87H266ZM293 97L297 109H295L298 118H296L300 127H285L290 118H287L291 109H289ZM309 85L314 103H312L317 114H313L319 127H299L305 114H301L306 103H303ZM341 83L347 101H344L350 113H345L352 126H331L337 113H333L338 101H336ZM385 90L390 105H387L392 115H388L393 125H377L382 115H378L383 105H381ZM433 65L441 90H437L445 106H439L447 124H419L428 106H422L429 90H425ZM495 97L499 108H497L500 116H498L502 123H489L493 116H490L494 108H492ZM560 105L562 113H561L563 117H562L564 123H556L558 117H557L559 113H558ZM641 103L644 111H642L645 116H643L646 122H637L639 116H638L640 111H639ZM723 83L729 99H726L731 110H727L733 122H714L720 110H716L721 99H718ZM813 83L818 100H815L820 110H816L822 122H803L809 110H805L810 100H807ZM827 87L832 102H829L834 112H830L836 122H818L824 112H820L825 102H822ZM919 87L924 102H921L926 112H922L927 123H910L915 112H912L916 102H914ZM938 88L942 103H940L944 113H941L946 123H929L934 113H931L935 103H933ZM952 98L955 108H954L957 116H954L958 123H946L949 116H947L950 108H948ZM975 100L979 110H977L980 117H978L981 124H970L973 117H971L974 110H972ZM989 73L995 95H992L998 109H994L1001 124H976L984 109H979L985 95H982ZM1021 78L1027 97H1024L1030 111H1025L1032 124H1010L1016 111H1012L1018 97H1015ZM1054 90L1058 105H1056L1060 114H1057L1062 125H1045L1050 114H1047L1051 105H1049ZM1104 76L1111 97H1108L1114 111H1109L1116 126H1092L1100 111H1095L1101 97H1098ZM1143 89L1148 105H1145L1150 115H1146L1152 127H1134L1139 115H1136L1140 105H1138ZM1182 101L1185 112H1184L1187 120H1184L1188 128H1176L1179 120H1177L1180 112H1178ZM1202 59L1211 88H1207L1215 108H1209L1218 128H1185L1195 108H1189L1197 88H1193ZM1227 82L1234 101H1230L1236 115H1232L1239 129H1216L1223 115H1218L1224 101H1221ZM1250 57L1259 87H1255L1264 108H1257L1267 130H1232L1243 108H1236L1245 87H1240ZM1274 96L1279 110H1276L1281 120H1277L1282 130H1266L1271 120H1268L1272 110H1270ZM1293 69L1302 95H1298L1305 112H1299L1308 131H1279L1287 112H1282L1289 95H1285ZM1321 52L1332 85H1327L1337 108H1329L1340 132H1302L1313 108H1306L1316 85H1311ZM1347 92L1353 109H1350L1355 120H1351L1357 133H1338L1344 120H1340L1345 109H1342ZM1364 95L1369 111H1367L1371 122H1368L1373 133H1355L1360 122H1357L1362 111H1359ZM1386 95L1391 112H1388L1393 122H1389L1395 134H1376L1382 122H1378L1383 112H1380ZM1396 102L1400 116H1398L1402 125H1399L1404 134H1389L1393 125H1390L1394 116H1392ZM1415 77L1423 102H1419L1426 118H1421L1429 135H1402L1410 118H1404L1412 102H1408ZM1429 87L1436 108H1433L1439 121H1434L1441 136H1418L1425 121H1420L1426 108H1423Z"/></svg>
+</div>
 
 <section class="download" id="download">
   <div class="intro">
@@ -123,10 +166,11 @@
 </section>
 </main>
 
-<footer>
+<footer data-scene>
   <div class="horizon" aria-hidden="true"><svg class="sun"><use href="#sun"/></svg></div>
   <p><span>AoA</span><a href="https://github.com/Kanha02052002/AOA">Source</a><a href="https://github.com/Kanha02052002/AOA/issues">Report a problem</a><a href="#top">Back to top</a></p>
 </footer>
 <script src="site.js"></script>
+<script src="player.js"></script>
 </body>
 </html>

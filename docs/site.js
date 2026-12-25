@@ -16,9 +16,12 @@
   // Stars, the same on every visit.
   let seed = 7;
   const random = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
-  const stars = $(".stars");
-  for (let i = 0; i < 70; i++) {
-    stars.append(svg("circle", { cx: `${random() * 100}%`, cy: `${random() * 62}%`, r: 0.5 + random() * 0.8, opacity: 0.15 + random() * 0.45 }));
+  for (const sky of $$("[data-stars]")) {
+    const [count, least, more] = sky.dataset.stars.split(" ").map(Number);
+    const deep = sky.closest(".hero, .valley") ? 62 : 100;  // Hills cover the rest.
+    for (let i = 0; i < count * clamp(innerWidth / 1440, 0.4); i++) {
+      sky.append(svg("circle", { cx: `${random() * 100}%`, cy: `${random() * deep}%`, r: least + random() * more, opacity: 0.15 + random() * 0.45 }));
+    }
   }
 
   // The dial, as in the app.
@@ -31,11 +34,14 @@
     return dot;
   });
 
-  const hero = $(".hero"), halo = $(".halo"), layers = $$("[data-drift]");
+  const hero = $(".hero"), halo = $(".halo"), layers = $$("[data-drift]").map((node) => ({ node, drift: Number(node.dataset.drift), words: node.matches(".pitch") }));
+  const scenes = $$("[data-scene]").map((node) => ({ node, layers: $$("[data-depth]", node).map((each) => [each, Number(each.dataset.depth)]) }));
+  const dawn = $(".horizon .sun"), turning = $(".turning");
   const steps = $$(".steps li"), marks = steps.map((step) => Number(step.dataset.at));
   const figure = $(".figure"), until = $(".until"), sun = $(".arc-sun"), lid = $(".lid"), lamp = $(".base i"), says = $(".says");
   const text = (node, value) => { if (node.textContent !== value) node.textContent = value; };
   let size = {}, shown = scrollY, frame = 0;
+  let aim = 0, lean = 0;  // The pointer, -1 at the left edge to 1 at the right.
 
   function measure() {
     // Offsets from the layout, so an animation in progress does not count.
@@ -45,7 +51,9 @@
       wide, width: hero.clientWidth, height: hero.clientHeight,
       line: innerHeight * (wide ? 0.44 : 0.74),  // Where a step counts as being read.
       steps: steps.map((step) => top(step) + 48),
+      screen: innerHeight, end: document.documentElement.scrollHeight - innerHeight,
     };
+    for (const scene of scenes) Object.assign(scene, { top: top(scene.node), height: scene.node.offsetHeight });
     draw(shown);
   }
 
@@ -53,12 +61,22 @@
     const { width, height, wide } = size;
     if (y < height * 1.1) {
       const past = still.matches ? 0 : clamp(y / height);
-      for (const layer of layers) layer.style.transform = `translate3d(0, ${past * height * layer.dataset.drift}px, 0)`;
+      // Near things move with the page and lean with the pointer; far ones lag.
+      for (const { node, drift, words } of layers) node.style.transform = `translate3d(${words ? 0 : lean * (drift - 0.6) * 28}px, ${past * height * drift}px, 0)`;
       // It rises over the hills, and climbs as you scroll.
       const at = wide ? 0.2 + past * 0.3 : 0.32 + past * 0.18;
       const [sx, sy] = wide ? onArc(at, width * 0.86, height * 0.98, Math.min(width * 0.3, height * 0.8)) : onArc(at, width * 0.9, height * 0.98, height * 0.36);
-      halo.style.transform = `translate3d(${sx}px, ${sy + past * height * 0.35}px, 0)`;
+      halo.style.transform = `translate3d(${sx - lean * 4}px, ${sy + past * height * 0.35}px, 0)`;
     }
+
+    // Other scenes: a layer lags by its distance from the middle of the screen.
+    for (const { layers: inside, top, height: tall } of scenes) {
+      if (y + size.screen < top || y > top + tall) continue;
+      const off = still.matches ? 0 : y + size.screen / 2 - top - tall / 2;
+      for (const [node, depth] of inside) node.style.transform = `translate3d(0, ${off * depth}px, 0)`;
+    }
+    const toEnd = still.matches ? 0 : size.end - y;
+    if (toEnd < 400) dawn.style.transform = `translate3d(0, ${toEnd * 0.2}px, 0)`;
 
     // Between two steps, time passes in proportion.
     const read = y + size.line;
@@ -78,6 +96,7 @@
       dot.classList.toggle("lit", spot > at);
       dot.style.opacity = Math.abs(spot - at) < 0.045 ? 0 : 1;
     });
+    turning.style.transform = `translate3d(${still.matches ? 0 : 40 - at * 80}px, 0, 0)`;
     const left = Math.round(14400 * (1 - at));
     const two = (value) => String(value).padStart(2, "0");
     const hours = Math.floor(left / 3600), minutes = Math.floor(left / 60) % 60;
@@ -94,14 +113,38 @@
   function follow() {
     const gap = scrollY - shown;
     shown = still.matches || Math.abs(gap) < 0.4 ? scrollY : shown + gap * 0.16;
+    lean = Math.abs(aim - lean) < 0.002 ? aim : lean + (aim - lean) * 0.08;
     draw(shown);
-    frame = shown === scrollY ? 0 : requestAnimationFrame(follow);
+    frame = shown === scrollY && lean === aim ? 0 : requestAnimationFrame(follow);
   }
   addEventListener("scroll", () => { frame ||= requestAnimationFrame(follow); }, { passive: true });
+  if (matchMedia("(hover: hover) and (pointer: fine)").matches) {
+    hero.addEventListener("pointermove", (event) => {
+      if (still.matches) return;
+      aim = (event.clientX / innerWidth) * 2 - 1;
+      frame ||= requestAnimationFrame(follow);
+    }, { passive: true });
+  }
   addEventListener("resize", measure);
   addEventListener("load", measure);
   document.fonts?.ready.then(measure);
   measure();
+
+  // Light or dark: the system's, until the visitor picks one.
+  const root = document.documentElement, theme = $(".theme"), light = matchMedia("(prefers-color-scheme: light)");
+  function wear(name) {
+    root.dataset.theme = name;
+    theme.title = theme.ariaLabel = name === "light" ? "Use the dark theme" : "Use the light theme";
+    $("meta[name=theme-color]").content = getComputedStyle(root).getPropertyValue("--sky").trim();
+  }
+  const kept = () => { try { return localStorage.theme; } catch {} };
+  theme.hidden = false;
+  theme.addEventListener("click", () => {
+    wear(root.dataset.theme === "light" ? "dark" : "light");
+    try { localStorage.theme = root.dataset.theme; } catch {}
+  });
+  light.addEventListener("change", () => { if (!kept()) wear(light.matches ? "light" : "dark"); });
+  wear(root.dataset.theme);
 
   // Download: the visitor's own system first.
   const tabs = $$("[role=tab]");
